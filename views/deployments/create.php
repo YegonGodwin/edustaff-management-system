@@ -66,7 +66,8 @@ function getValue($key, $deployment, $oldInput, $default = '') {
                         <option value="">Choose a school...</option>
                         <?php foreach ($schools as $school): ?>
                             <option value="<?= $school['id'] ?>" 
-                                    <?= getValue('school_id', $deployment, $oldInput) == $school['id'] ? 'selected' : '' ?>>
+                                    <?= (getValue('school_id', $deployment, $oldInput) == $school['id'] ||
+                                        (!empty($preSelectedSchool) && $preSelectedSchool['id'] == $school['id'])) ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($school['school_name'] . ' - ' . $school['county']) ?>
                                 (<?= htmlspecialchars(ucwords(str_replace('_', ' ', $school['school_type']))) ?>)
                             </option>

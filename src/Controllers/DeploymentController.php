@@ -76,12 +76,19 @@ class DeploymentController
     {
         AuthController::requireAuth();
 
-        // Get pre-selected teacher if provided
+        // Get pre-selected teacher or school if provided
         $preSelectedTeacherId = $_GET['teacher_id'] ?? null;
         $preSelectedTeacher = null;
 
         if ($preSelectedTeacherId) {
             $preSelectedTeacher = $this->teacherModel->findById((int)$preSelectedTeacherId);
+        }
+
+        $preSelectedSchoolId = $_GET['school_id'] ?? null;
+        $preSelectedSchool = null;
+
+        if ($preSelectedSchoolId) {
+            $preSelectedSchool = $this->schoolModel->findById((int)$preSelectedSchoolId);
         }
 
         // Get all active teachers and schools
@@ -93,6 +100,7 @@ class DeploymentController
             'teachers' => $teachers,
             'schools' => $schools,
             'preSelectedTeacher' => $preSelectedTeacher,
+            'preSelectedSchool' => $preSelectedSchool,
             'deployment' => []
         ]);
     }

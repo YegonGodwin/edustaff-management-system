@@ -92,6 +92,68 @@ class Teacher extends Model
     }
 
     /**
+     * Get counts grouped by employment status
+     */
+    public function countByStatusBreakdown(): array
+    {
+        $defaults = [
+            'active' => 0,
+            'on_leave' => 0,
+            'transferred' => 0,
+            'retired' => 0,
+            'terminated' => 0,
+        ];
+
+        $stmt = $this->db->query("SELECT employment_status, COUNT(*) AS total FROM {$this->table} GROUP BY employment_status");
+        foreach ($stmt->fetchAll() as $row) {
+            if (array_key_exists($row['employment_status'], $defaults)) {
+                $defaults[$row['employment_status']] = (int)$row['total'];
+            }
+        }
+
+        return $defaults;
+    }
+
+    /**
+     * Get counts grouped by teaching level
+     */
+    public function countByLevel(): array
+    {
+        $defaults = [
+            'primary' => 0,
+            'secondary' => 0,
+            'high_school' => 0,
+            'college' => 0,
+        ];
+
+        $stmt = $this->db->query("SELECT teaching_level, COUNT(*) AS total FROM {$this->table} GROUP BY teaching_level");
+        foreach ($stmt->fetchAll() as $row) {
+            if (array_key_exists($row['teaching_level'], $defaults)) {
+                $defaults[$row['teaching_level']] = (int)$row['total'];
+            }
+        }
+
+        return $defaults;
+    }
+
+    /**
+     * Count active teachers who do not currently have an active deployment
+     */
+    public function countUnassignedActive(): int
+    {
+        $sql = "
+            SELECT COUNT(*)
+            FROM {$this->table} t
+            LEFT JOIN deployments d
+                ON t.id = d.teacher_id AND d.deployment_status = 'active'
+            WHERE t.employment_status = 'active'
+              AND d.id IS NULL
+        ";
+
+        return (int)$this->db->query($sql)->fetchColumn();
+    }
+
+    /**
      * Find recent teachers
      */
     public function findRecent(int $limit = 5): array

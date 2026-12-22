@@ -2,21 +2,69 @@
  * Main JavaScript for Teacher Management System
  */
 
-// Initialize tooltips
 document.addEventListener('DOMContentLoaded', function() {
-    // Bootstrap tooltips
+    // Initialize Bootstrap tooltips
     const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
     tooltipTriggerList.map(function(tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl);
     });
 
-    // Auto-hide alerts after 5 seconds
+    // Auto-hide flash alerts after 5 seconds
     const alerts = document.querySelectorAll('.alert:not(.alert-permanent)');
     alerts.forEach(function(alert) {
         setTimeout(function() {
-            const bsAlert = new bootstrap.Alert(alert);
+            const bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
             bsAlert.close();
         }, 5000);
+    });
+
+    // Mobile Sidebar Drawer
+    const sidebar = document.getElementById('appSidebar');
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+
+    const closeSidebar = () => {
+        if (!sidebar) return;
+        sidebar.classList.remove('open');
+        sidebarBackdrop?.classList.remove('show');
+        sidebarToggle?.setAttribute('aria-expanded', 'false');
+    };
+
+    const openSidebar = () => {
+        if (!sidebar) return;
+        sidebar.classList.add('open');
+        sidebarBackdrop?.classList.add('show');
+        sidebarToggle?.setAttribute('aria-expanded', 'true');
+    };
+
+    sidebarToggle?.addEventListener('click', function() {
+        if (sidebar?.classList.contains('open')) {
+            closeSidebar();
+        } else {
+            openSidebar();
+        }
+    });
+
+    sidebarBackdrop?.addEventListener('click', closeSidebar);
+
+    // Keyboard shortcuts: ESC closes mobile drawer, '/' focuses global search
+    const globalSearch = document.getElementById('topbarGlobalSearch');
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            closeSidebar();
+            if (document.activeElement === globalSearch) {
+                globalSearch.blur();
+            }
+            return;
+        }
+
+        const tag = (event.target.tagName || '').toLowerCase();
+        const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || event.target.isContentEditable;
+        if (!isTyping && globalSearch && (event.key === '/' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k'))) {
+            event.preventDefault();
+            globalSearch.focus();
+            globalSearch.select();
+        }
     });
 });
 
