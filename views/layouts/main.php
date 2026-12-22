@@ -82,6 +82,7 @@ $renderFlashMessages = static function (): void {
     endforeach;
     unset($_SESSION['_flash']);
 };
+$isMinimalShell = !empty($minimalShell) || !empty($_SESSION['must_change_password']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -103,7 +104,7 @@ $renderFlashMessages = static function (): void {
     <link href="<?= $basePath ?>/assets/css/style.css?v=<?= $cssVersion ?>" rel="stylesheet">
 </head>
 <body>
-<?php if ($isAuthenticated): ?>
+<?php if ($isAuthenticated && !$isMinimalShell): ?>
     <div class="app-shell">
         <!-- Mobile Backdrop -->
         <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
@@ -288,6 +289,11 @@ $renderFlashMessages = static function (): void {
                             <li>
                                 <a class="dropdown-item small py-2" href="<?= $basePath ?>/deployments/create">
                                     <i class="bi bi-geo-alt me-2 text-muted"></i>New Deployment
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item small py-2" href="<?= $basePath ?>/account/change-password">
+                                    <i class="bi bi-key me-2 text-muted"></i>Change Password
                                 </a>
                             </li>
                             <li><hr class="dropdown-divider my-1"></li>

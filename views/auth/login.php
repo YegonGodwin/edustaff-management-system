@@ -120,7 +120,7 @@ $seatCapacity = (int)($portalStats['total_capacity'] ?? 0);
 
                 <form method="POST" action="<?= $basePath ?>/login" id="loginForm" class="needs-validation" novalidate>
                     <div class="mb-3">
-                        <label for="username" class="form-label fw-semibold small text-dark mb-1">Username</label>
+                        <label for="username" class="form-label fw-semibold small text-dark mb-1">Username, Teacher No. or Email</label>
                         <div class="auth-input-wrap">
                             <i class="bi bi-person auth-input-icon"></i>
                             <input
@@ -132,7 +132,7 @@ $seatCapacity = (int)($portalStats['total_capacity'] ?? 0);
                                 required
                                 autocomplete="username"
                                 <?= $oldUsername === '' ? 'autofocus' : '' ?>
-                                placeholder="Enter your username">
+                                placeholder="e.g. admin or TCH20260001">
                         </div>
                         <div class="invalid-feedback small">Please enter your username.</div>
                     </div>

@@ -6,6 +6,7 @@ use App\Core\View;
 use App\Core\Session;
 use App\Models\Teacher;
 use App\Models\Deployment;
+use App\Models\User;
 
 /**
  * Teacher Controller
@@ -119,11 +120,34 @@ class TeacherController
         // Generate teacher number
         $data['teacher_number'] = $this->teacherModel->generateTeacherNumber();
 
+        // Check whether admin wants to auto-provision a Teacher Portal login
+        $createAccount = !empty($_POST['create_portal_account']);
+
         // Create teacher
         $teacherId = $this->teacherModel->create($data);
 
         if ($teacherId) {
-            Session::flash('success', 'Teacher created successfully');
+            if ($createAccount) {
+                try {
+                    $userModel = new User();
+                    $createdTeacher = $this->teacherModel->findById((int)$teacherId);
+                    $creds = $userModel->createTeacherAccount($createdTeacher);
+                    $this->teacherModel->linkUser((int)$teacherId, $creds['user_id']);
+                    Session::set('provisioned_credentials', [
+                        'teacher_id' => (int)$teacherId,
+                        'teacher_name' => trim($data['first_name'] . ' ' . $data['last_name']),
+                        'username' => $creds['username'],
+                        'email' => $creds['email'],
+                        'temp_password' => $creds['temp_password'],
+                        'action' => 'created',
+                    ]);
+                    Session::flash('success', 'Teacher created and portal login credentials generated below.');
+                } catch (\Throwable $e) {
+                    Session::flash('warning', 'Teacher created, but portal login could not be created: ' . $e->getMessage());
+                }
+            } else {
+                Session::flash('success', 'Teacher created successfully');
+            }
             header('Location: /teacher-management-system/public/teachers/' . $teacherId);
         } else {
             Session::flash('error', 'Failed to create teacher');
@@ -201,6 +225,97 @@ class TeacherController
     }
 
     /**
+     * Provision a Teacher Portal login account for an existing teacher
+     */
+    public function createAccount(string $id): void
+    {
+        AuthController::requireAuth();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /teacher-management-system/public/teachers/' . $id);
+            exit;
+        }
+
+        $teacher = $this->teacherModel->findById((int)$id);
+        if (!$teacher) {
+            Session::flash('error', 'Teacher not found');
+            header('Location: /teacher-management-system/public/teachers');
+            exit;
+        }
+
+        if (!empty($teacher['user_id'])) {
+            Session::flash('info', 'This teacher already has a linked portal account.');
+            header('Location: /teacher-management-system/public/teachers/' . $id);
+            exit;
+        }
+
+        try {
+            $userModel = new User();
+            $creds = $userModel->createTeacherAccount($teacher);
+            $this->teacherModel->linkUser((int)$id, $creds['user_id']);
+            Session::set('provisioned_credentials', [
+                'teacher_id' => (int)$id,
+                'teacher_name' => trim($teacher['first_name'] . ' ' . $teacher['last_name']),
+                'username' => $creds['username'],
+                'email' => $creds['email'],
+                'temp_password' => $creds['temp_password'],
+                'action' => 'created',
+            ]);
+            Session::flash('success', 'Teacher Portal login account created.');
+        } catch (\Throwable $e) {
+            Session::flash('error', 'Could not create portal account: ' . $e->getMessage());
+        }
+
+        header('Location: /teacher-management-system/public/teachers/' . $id);
+        exit;
+    }
+
+    /**
+     * Reset a teacher's portal password to a new one-time temporary password
+     */
+    public function resetPassword(string $id): void
+    {
+        AuthController::requireAuth();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /teacher-management-system/public/teachers/' . $id);
+            exit;
+        }
+
+        $teacher = $this->teacherModel->findWithDeployment((int)$id);
+        if (!$teacher) {
+            Session::flash('error', 'Teacher not found');
+            header('Location: /teacher-management-system/public/teachers');
+            exit;
+        }
+
+        if (empty($teacher['user_id'])) {
+            Session::flash('error', 'No portal account exists for this teacher yet. Create one first.');
+            header('Location: /teacher-management-system/public/teachers/' . $id);
+            exit;
+        }
+
+        try {
+            $userModel = new User();
+            $tempPassword = $userModel->resetTempPassword((int)$teacher['user_id']);
+            Session::set('provisioned_credentials', [
+                'teacher_id' => (int)$id,
+                'teacher_name' => trim($teacher['first_name'] . ' ' . $teacher['last_name']),
+                'username' => $teacher['portal_username'] ?? $teacher['teacher_number'],
+                'email' => $teacher['portal_email'] ?? $teacher['email'],
+                'temp_password' => $tempPassword,
+                'action' => 'reset',
+            ]);
+            Session::flash('success', 'A new temporary password has been generated. The teacher will be required to change it on next login.');
+        } catch (\Throwable $e) {
+            Session::flash('error', 'Failed to reset password: ' . $e->getMessage());
+        }
+
+        header('Location: /teacher-management-system/public/teachers/' . $id);
+        exit;
+    }
+
+    /**
      * Delete teacher
      */
     public function delete(string $id): void
@@ -220,9 +335,17 @@ class TeacherController
             exit;
         }
 
+        $linkedUserId = !empty($teacher['user_id']) ? (int)$teacher['user_id'] : null;
         $success = $this->teacherModel->delete((int)$id);
 
         if ($success) {
+            if ($linkedUserId) {
+                $userModel = new User();
+                $linkedUser = $userModel->findById($linkedUserId);
+                if ($linkedUser && $linkedUser['role'] === 'teacher') {
+                    $userModel->delete($linkedUserId);
+                }
+            }
             Session::flash('success', 'Teacher deleted successfully');
         } else {
             Session::flash('error', 'Failed to delete teacher');

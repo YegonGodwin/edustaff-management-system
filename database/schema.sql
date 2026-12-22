@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     password VARCHAR(255) NOT NULL,
     full_name VARCHAR(100) NOT NULL,
     role ENUM('admin', 'manager', 'teacher', 'user') DEFAULT 'user',
+    must_change_password TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_username (username),
@@ -21,6 +22,7 @@ CREATE TABLE IF NOT EXISTS users (
 -- Teachers table
 CREATE TABLE IF NOT EXISTS teachers (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NULL UNIQUE,
     teacher_number VARCHAR(20) UNIQUE NOT NULL,
     first_name VARCHAR(50) NOT NULL,
     last_name VARCHAR(50) NOT NULL,
@@ -47,7 +49,8 @@ CREATE TABLE IF NOT EXISTS teachers (
     INDEX idx_teacher_number (teacher_number),
     INDEX idx_email (email),
     INDEX idx_employment_status (employment_status),
-    INDEX idx_teaching_level (teaching_level)
+    INDEX idx_teaching_level (teaching_level),
+    CONSTRAINT fk_teachers_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Schools table

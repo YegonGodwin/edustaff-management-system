@@ -236,6 +236,25 @@ function getValue($key, $teacher, $oldInput, $default = '') {
                       rows="3"><?= htmlspecialchars(getValue('notes', $teacher, $oldInput)) ?></textarea>
         </div>
 
+        <?php if (!$isEdit): ?>
+            <!-- Teacher Portal Login Provisioning -->
+            <div class="col-12 mt-4">
+                <div class="p-3 rounded-3 border" style="background: var(--tms-primary-soft); border-color: #bfdbfe !important;">
+                    <div class="form-check form-switch mb-0 d-flex align-items-start gap-2">
+                        <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" role="switch" id="create_portal_account" name="create_portal_account" value="1" checked>
+                        <label class="form-check-label" for="create_portal_account">
+                            <span class="fw-bold text-dark d-block">
+                                <i class="bi bi-shield-lock text-primary me-1"></i> Create Teacher Portal login account
+                            </span>
+                            <span class="small text-secondary">
+                                Automatically sets username to the generated Teacher Number (e.g. <code>TCH<?= date('Y') ?>0001</code>) with a one-time temporary password shown immediately after saving. The teacher will be required to choose their own password on first sign-in.
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <!-- Form Actions -->
         <div class="col-12 mt-4">
             <button type="submit" class="btn btn-primary">

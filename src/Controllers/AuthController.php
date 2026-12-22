@@ -26,6 +26,10 @@ class AuthController
     {
         // Redirect if already logged in
         if (Session::has('user_id')) {
+            if (Session::get('must_change_password')) {
+                header('Location: /teacher-management-system/public/account/change-password');
+                exit;
+            }
             $dest = Session::get('role') === 'teacher' ? '/teacher-management-system/public/teacher/dashboard' : '/teacher-management-system/public/';
             header('Location: ' . $dest);
             exit;
@@ -83,10 +87,18 @@ class AuthController
         if ($user) {
             Session::remove('old_username');
             // Set session data
+            $mustChange = !empty($user['must_change_password']);
             Session::set('user_id', $user['id']);
             Session::set('username', $user['username']);
             Session::set('full_name', $user['full_name']);
             Session::set('role', $user['role']);
+            Session::set('must_change_password', $mustChange);
+
+            if ($mustChange) {
+                Session::flash('warning', 'For security, please set a new personal password before continuing.');
+                header('Location: /teacher-management-system/public/account/change-password');
+                exit;
+            }
 
             Session::flash('success', 'Welcome back, ' . $user['full_name'] . '!');
             $dest = $user['role'] === 'teacher' ? '/teacher-management-system/public/teacher/dashboard' : '/teacher-management-system/public/';
@@ -122,6 +134,91 @@ class AuthController
     }
 
     /**
+     * Show forced / voluntary change-password screen
+     */
+    public function showChangePassword(): void
+    {
+        if (!self::isAuthenticated()) {
+            Session::flash('error', 'Please sign in first.');
+            header('Location: /teacher-management-system/public/login');
+            exit;
+        }
+
+        View::renderWithLayout('auth/change_password', [
+            'title' => 'Set New Password - Teacher Management System',
+            'pageTitle' => 'Change Password',
+            'isForced' => (bool)Session::get('must_change_password', false),
+            'minimalShell' => true,
+        ]);
+    }
+
+    /**
+     * Persist new password and clear must_change_password flag
+     */
+    public function changePassword(): void
+    {
+        if (!self::isAuthenticated()) {
+            header('Location: /teacher-management-system/public/login');
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /teacher-management-system/public/account/change-password');
+            exit;
+        }
+
+        $userId = (int)Session::get('user_id');
+        $newPassword = $_POST['new_password'] ?? '';
+        $confirmPassword = $_POST['confirm_password'] ?? '';
+        $currentPassword = $_POST['current_password'] ?? '';
+        $isForced = (bool)Session::get('must_change_password', false);
+
+        $user = $this->userModel->findById($userId);
+        if (!$user) {
+            Session::destroy();
+            header('Location: /teacher-management-system/public/login');
+            exit;
+        }
+
+        $errors = [];
+        if (!$isForced) {
+            if ($currentPassword === '' || !$this->userModel->verifyPassword($currentPassword, $user['password'])) {
+                $errors[] = 'Your current password is incorrect.';
+            }
+        }
+
+        if (strlen($newPassword) < 8) {
+            $errors[] = 'New password must be at least 8 characters long.';
+        }
+        if ($newPassword !== $confirmPassword) {
+            $errors[] = 'New password and confirmation do not match.';
+        }
+        if ($newPassword !== '' && $this->userModel->verifyPassword($newPassword, $user['password'])) {
+            $errors[] = 'Please choose a different password from your current/temporary password.';
+        }
+
+        if (!empty($errors)) {
+            Session::flash('error', implode(' ', $errors));
+            header('Location: /teacher-management-system/public/account/change-password');
+            exit;
+        }
+
+        if ($this->userModel->updatePassword($userId, $newPassword)) {
+            Session::set('must_change_password', false);
+            Session::flash('success', 'Your password has been updated. Welcome to EduStaff!');
+            $dest = Session::get('role') === 'teacher'
+                ? '/teacher-management-system/public/teacher/dashboard'
+                : '/teacher-management-system/public/';
+            header('Location: ' . $dest);
+            exit;
+        }
+
+        Session::flash('error', 'Failed to update password. Please try again.');
+        header('Location: /teacher-management-system/public/account/change-password');
+        exit;
+    }
+
+    /**
      * Require authentication (middleware-like)
      */
     public static function requireAuth(): void
@@ -130,6 +227,16 @@ class AuthController
             Session::flash('error', 'Please login to access this page');
             header('Location: /teacher-management-system/public/login');
             exit;
+        }
+
+        // Enforce first-login password change before allowing access to any protected page
+        if (Session::get('must_change_password')) {
+            $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
+            if (!str_ends_with($path, '/account/change-password') && !str_ends_with($path, '/logout')) {
+                Session::flash('warning', 'Please set a new personal password before accessing the portal.');
+                header('Location: /teacher-management-system/public/account/change-password');
+                exit;
+            }
         }
     }
 

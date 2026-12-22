@@ -18,6 +18,8 @@ $router->get('/', [HomeController::class, 'index']);
 $router->get('/login', [AuthController::class, 'showLogin']);
 $router->post('/login', [AuthController::class, 'login']);
 $router->get('/logout', [AuthController::class, 'logout']);
+$router->get('/account/change-password', [AuthController::class, 'showChangePassword']);
+$router->post('/account/change-password', [AuthController::class, 'changePassword']);
 
 // Teachers
 $router->get('/teachers', [TeacherController::class, 'index']);
@@ -27,6 +29,8 @@ $router->get('/teachers/{id}', [TeacherController::class, 'show']);
 $router->get('/teachers/{id}/edit', [TeacherController::class, 'edit']);
 $router->post('/teachers/{id}/update', [TeacherController::class, 'update']);
 $router->post('/teachers/{id}/delete', [TeacherController::class, 'delete']);
+$router->post('/teachers/{id}/create-account', [TeacherController::class, 'createAccount']);
+$router->post('/teachers/{id}/reset-password', [TeacherController::class, 'resetPassword']);
 
 // Schools
 $router->get('/schools', [SchoolController::class, 'index']);

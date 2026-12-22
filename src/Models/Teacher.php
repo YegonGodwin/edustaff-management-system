@@ -209,7 +209,7 @@ class Teacher extends Model
     }
 
     /**
-     * Get teacher with current deployment
+     * Get teacher with current deployment and linked portal account info
      */
     public function findWithDeployment(int $id): ?array
     {
@@ -221,10 +221,15 @@ class Teacher extends Model
                    d.deployment_date,
                    d.deployment_status,
                    s.school_name,
-                   s.county
+                   s.county,
+                   u.username as portal_username,
+                   u.email as portal_email,
+                   u.role as portal_role,
+                   u.must_change_password
             FROM {$this->table} t
             LEFT JOIN deployments d ON t.id = d.teacher_id AND d.deployment_status = 'active'
             LEFT JOIN schools s ON d.school_id = s.id
+            LEFT JOIN users u ON t.user_id = u.id
             WHERE t.id = :id
             LIMIT 1
         ";
@@ -233,6 +238,15 @@ class Teacher extends Model
         $stmt->execute(['id' => $id]);
         $result = $stmt->fetch();
         return $result ?: null;
+    }
+
+    /**
+     * Link a teacher profile to a users login account
+     */
+    public function linkUser(int $teacherId, int $userId): bool
+    {
+        $stmt = $this->db->prepare("UPDATE {$this->table} SET user_id = :user_id WHERE id = :id");
+        return $stmt->execute(['user_id' => $userId, 'id' => $teacherId]);
     }
 
     /**

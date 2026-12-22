@@ -496,10 +496,15 @@ class TeacherPortalController
                 }
             }
         } else {
-            // Standard teacher login: match by email via users table
-            $user = (new \App\Models\User())->findById((int)Session::get('user_id'));
-            if ($user && !empty($user['email'])) {
-                $teacher = $this->portal->findTeacherByEmail($user['email']);
+            // Standard teacher login: prefer direct user_id link, fallback to email
+            $userId = (int)Session::get('user_id');
+            $teacher = $this->portal->findTeacherByUserId($userId);
+
+            if (!$teacher) {
+                $user = (new \App\Models\User())->findById($userId);
+                if ($user && !empty($user['email'])) {
+                    $teacher = $this->portal->findTeacherByEmail($user['email']);
+                }
             }
         }
 

@@ -22,6 +22,17 @@ class TeacherPortal
     }
 
     /**
+     * Resolve teacher record linked directly via teachers.user_id
+     */
+    public function findTeacherByUserId(int $userId): ?array
+    {
+        $stmt = $this->db->prepare("SELECT * FROM teachers WHERE user_id = :user_id LIMIT 1");
+        $stmt->execute(['user_id' => $userId]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    /**
      * Resolve active teacher record by email
      */
     public function findTeacherByEmail(string $email): ?array
