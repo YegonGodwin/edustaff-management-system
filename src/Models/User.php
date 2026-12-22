@@ -85,21 +85,43 @@ class User extends Model
     }
 
     /**
+     * Validate a portal username candidate
+     */
+    public function validateUsername(string $username): ?string
+    {
+        $username = trim($username);
+        if ($username === '') {
+            return 'Username is required when creating a portal account.';
+        }
+        if (!preg_match('/^[a-zA-Z0-9._-]{3,50}$/', $username)) {
+            return 'Username must be 3–50 characters (letters, numbers, dots, underscores, or hyphens).';
+        }
+        if ($this->findByUsername($username)) {
+            return "Username '{$username}' is already taken. Please choose another.";
+        }
+        return null;
+    }
+
+    /**
      * Provision a Teacher Portal login account for a teacher record
      * Returns ['user_id', 'username', 'email', 'temp_password'] or throws on conflict.
      */
-    public function createTeacherAccount(array $teacher): array
+    public function createTeacherAccount(array $teacher, ?string $customUsername = null): array
     {
-        $username = trim($teacher['teacher_number'] ?? '');
+        $username = trim((string)($customUsername ?? ''));
+        if ($username === '') {
+            $username = trim($teacher['teacher_number'] ?? '');
+        }
         $email = trim($teacher['email'] ?? '');
         $fullName = trim(($teacher['first_name'] ?? '') . ' ' . ($teacher['last_name'] ?? ''));
 
-        if ($username === '' || $email === '') {
-            throw new \InvalidArgumentException('Teacher number and email are required to create a login account.');
+        if ($email === '') {
+            throw new \InvalidArgumentException('Email is required to create a login account.');
         }
 
-        if ($this->findByUsername($username)) {
-            throw new \RuntimeException("A user account with username '{$username}' already exists.");
+        $usernameError = $this->validateUsername($username);
+        if ($usernameError !== null) {
+            throw new \RuntimeException($usernameError);
         }
 
         if ($this->findByEmail($email)) {

@@ -306,9 +306,27 @@ $portalLoginUrl = 'http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/teacher
                             <i class="bi bi-arrow-repeat me-1"></i> Reset Temp Password
                         </button>
                     </form>
-                <?php else: ?>
+                <?php else:
+                    $suggestedUsername = trim(
+                        preg_replace('/[^a-z0-9]+/', '', strtolower($teacher['first_name'] ?? '')) . '.' .
+                        preg_replace('/[^a-z0-9]+/', '', strtolower($teacher['last_name'] ?? '')),
+                        '.'
+                    );
+                ?>
                     <p class="small text-muted mb-3">This teacher does not have a self-service portal login account yet.</p>
                     <form method="POST" action="/teacher-management-system/public/teachers/<?= (int)$teacher['id'] ?>/create-account">
+                        <div class="mb-2">
+                            <label for="createAccUsername" class="form-label small fw-semibold mb-1">Login Username</label>
+                            <input type="text"
+                                   id="createAccUsername"
+                                   name="portal_username"
+                                   class="form-control form-control-sm font-monospace"
+                                   required
+                                   pattern="[A-Za-z0-9._\-]{3,50}"
+                                   maxlength="50"
+                                   value="<?= htmlspecialchars($suggestedUsername) ?>"
+                                   placeholder="e.g. grace.wanjiku">
+                        </div>
                         <button type="submit" class="btn btn-primary btn-sm w-100">
                             <i class="bi bi-key me-1"></i> Create Portal Account
                         </button>

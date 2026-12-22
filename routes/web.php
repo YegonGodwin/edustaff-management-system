@@ -9,6 +9,9 @@ use App\Controllers\TeacherController;
 use App\Controllers\TeacherPortalController;
 use App\Controllers\SchoolController;
 use App\Controllers\DeploymentController;
+use App\Controllers\AttendanceController;
+use App\Controllers\PerformanceController;
+use App\Controllers\ReportController;
 use App\Controllers\AuthController;
 
 // Home
@@ -47,6 +50,43 @@ $router->get('/deployments/create', [DeploymentController::class, 'create']);
 $router->post('/deployments/store', [DeploymentController::class, 'store']);
 $router->get('/deployments/{id}', [DeploymentController::class, 'show']);
 $router->post('/deployments/{id}/update-status', [DeploymentController::class, 'updateStatus']);
+
+// Attendance
+$router->get('/attendance', [AttendanceController::class, 'index']);
+$router->get('/attendance/mark', [AttendanceController::class, 'mark']);
+$router->post('/attendance/store', [AttendanceController::class, 'store']);
+$router->get('/attendance/teacher/{id}', [AttendanceController::class, 'teacherHistory']);
+$router->get('/attendance/reports', [AttendanceController::class, 'reports']);
+$router->get('/attendance/{id}/edit', [AttendanceController::class, 'edit']);
+$router->post('/attendance/{id}/update', [AttendanceController::class, 'update']);
+
+// Performance Evaluations
+$router->get('/performance', [PerformanceController::class, 'index']);
+$router->get('/performance/create', [PerformanceController::class, 'create']);
+$router->post('/performance/store', [PerformanceController::class, 'store']);
+$router->get('/performance/teacher/{id}', [PerformanceController::class, 'teacherHistory']);
+$router->get('/performance/{id}', [PerformanceController::class, 'show']);
+$router->get('/performance/{id}/edit', [PerformanceController::class, 'edit']);
+$router->post('/performance/{id}/update', [PerformanceController::class, 'update']);
+$router->post('/performance/{id}/delete', [PerformanceController::class, 'delete']);
+
+// Reports & Analytics
+$router->get('/reports', [ReportController::class, 'index']);
+$router->get('/reports/teachers', [ReportController::class, 'teachers']);
+$router->get('/reports/schools', [ReportController::class, 'schools']);
+$router->get('/reports/deployments', [ReportController::class, 'deployments']);
+$router->get('/reports/attendance', [ReportController::class, 'attendance']);
+$router->get('/reports/performance', [ReportController::class, 'performance']);
+$router->get('/reports/analytics', [ReportController::class, 'analytics']);
+
+// Schools
+$router->get('/schools', [SchoolController::class, 'index']);
+$router->get('/schools/create', [SchoolController::class, 'create']);
+$router->post('/schools/store', [SchoolController::class, 'store']);
+$router->get('/schools/{id}', [SchoolController::class, 'show']);
+$router->get('/schools/{id}/edit', [SchoolController::class, 'edit']);
+$router->post('/schools/{id}/update', [SchoolController::class, 'update']);
+$router->post('/schools/{id}/delete', [SchoolController::class, 'delete']);
 
 // Teacher Self-Service Portal
 $router->get('/teacher/dashboard', [TeacherPortalController::class, 'dashboard']);

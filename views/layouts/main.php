@@ -32,6 +32,12 @@ if (!isset($activeNav)) {
         $activeNav = 'deployments_create';
     } elseif (str_starts_with($relativePath, '/deployments')) {
         $activeNav = 'deployments';
+    } elseif (str_starts_with($relativePath, '/attendance')) {
+        $activeNav = 'attendance';
+    } elseif (str_starts_with($relativePath, '/performance')) {
+        $activeNav = 'performance';
+    } elseif (str_starts_with($relativePath, '/reports')) {
+        $activeNav = 'reports';
     } else {
         $activeNav = '';
     }
@@ -45,6 +51,9 @@ $resolvedPageTitle = $pageTitle ?? match ($activeNav) {
     'schools_create' => 'Add School',
     'deployments' => 'Deployments',
     'deployments_create' => 'New Deployment',
+    'attendance' => 'Attendance',
+    'performance' => 'Performance',
+    'reports' => 'Reports',
     default => 'Teacher Management System',
 };
 
@@ -182,6 +191,20 @@ $isMinimalShell = !empty($minimalShell) || !empty($_SESSION['must_change_passwor
                         <?php if ($pendingBadge > 0): ?>
                             <span class="sidebar-link-badge" title="Pending deployments"><?= $pendingBadge ?></span>
                         <?php endif; ?>
+                    </a>
+
+                    <div class="sidebar-section-label">Management</div>
+                    <a href="<?= $basePath ?>/attendance" class="sidebar-link <?= $activeNav === 'attendance' ? 'active' : '' ?>">
+                        <i class="bi bi-calendar-check"></i>
+                        <span>Attendance</span>
+                    </a>
+                    <a href="<?= $basePath ?>/performance" class="sidebar-link <?= $activeNav === 'performance' ? 'active' : '' ?>">
+                        <i class="bi bi-bar-chart"></i>
+                        <span>Performance</span>
+                    </a>
+                    <a href="<?= $basePath ?>/reports" class="sidebar-link <?= $activeNav === 'reports' ? 'active' : '' ?>">
+                        <i class="bi bi-file-earmark-text"></i>
+                        <span>Reports</span>
                     </a>
 
                     <div class="sidebar-section-label">Quick Create</div>

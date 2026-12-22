@@ -110,9 +110,26 @@ class TeacherController
         // Validate
         $errors = $this->teacherModel->validate($data);
 
+        // Check whether admin wants to auto-provision a Teacher Portal login
+        $createAccount = !empty($_POST['create_portal_account']);
+        $portalUsername = strtolower(trim($_POST['portal_username'] ?? ''));
+        $userModel = new User();
+
+        if ($createAccount) {
+            $usernameError = $userModel->validateUsername($portalUsername);
+            if ($usernameError !== null) {
+                $errors['portal_username'] = $usernameError;
+            } elseif (!empty($data['email']) && $userModel->findByEmail($data['email'])) {
+                $errors['email'] = 'A portal login account already exists with this email.';
+            }
+        }
+
         if (!empty($errors)) {
+            $oldInput = $data;
+            $oldInput['create_portal_account'] = $createAccount ? '1' : '0';
+            $oldInput['portal_username'] = $portalUsername;
             Session::set('errors', $errors);
-            Session::set('old_input', $data);
+            Session::set('old_input', $oldInput);
             header('Location: /teacher-management-system/public/teachers/create');
             exit;
         }
@@ -120,18 +137,14 @@ class TeacherController
         // Generate teacher number
         $data['teacher_number'] = $this->teacherModel->generateTeacherNumber();
 
-        // Check whether admin wants to auto-provision a Teacher Portal login
-        $createAccount = !empty($_POST['create_portal_account']);
-
         // Create teacher
         $teacherId = $this->teacherModel->create($data);
 
         if ($teacherId) {
             if ($createAccount) {
                 try {
-                    $userModel = new User();
                     $createdTeacher = $this->teacherModel->findById((int)$teacherId);
-                    $creds = $userModel->createTeacherAccount($createdTeacher);
+                    $creds = $userModel->createTeacherAccount($createdTeacher, $portalUsername);
                     $this->teacherModel->linkUser((int)$teacherId, $creds['user_id']);
                     Session::set('provisioned_credentials', [
                         'teacher_id' => (int)$teacherId,
@@ -249,9 +262,11 @@ class TeacherController
             exit;
         }
 
+        $portalUsername = strtolower(trim($_POST['portal_username'] ?? ''));
+
         try {
             $userModel = new User();
-            $creds = $userModel->createTeacherAccount($teacher);
+            $creds = $userModel->createTeacherAccount($teacher, $portalUsername);
             $this->teacherModel->linkUser((int)$id, $creds['user_id']);
             Session::set('provisioned_credentials', [
                 'teacher_id' => (int)$id,

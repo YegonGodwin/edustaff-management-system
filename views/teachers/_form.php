@@ -236,23 +236,95 @@ function getValue($key, $teacher, $oldInput, $default = '') {
                       rows="3"><?= htmlspecialchars(getValue('notes', $teacher, $oldInput)) ?></textarea>
         </div>
 
-        <?php if (!$isEdit): ?>
+        <?php if (!$isEdit):
+            $createAccountChecked = !isset($oldInput['create_portal_account']) || $oldInput['create_portal_account'] === '1';
+            $oldPortalUsername = $oldInput['portal_username'] ?? '';
+        ?>
             <!-- Teacher Portal Login Provisioning -->
             <div class="col-12 mt-4">
-                <div class="p-3 rounded-3 border" style="background: var(--tms-primary-soft); border-color: #bfdbfe !important;">
+                <div class="p-3 p-md-4 rounded-3 border" style="background: var(--tms-primary-soft); border-color: #bfdbfe !important;">
                     <div class="form-check form-switch mb-0 d-flex align-items-start gap-2">
-                        <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" role="switch" id="create_portal_account" name="create_portal_account" value="1" checked>
+                        <input class="form-check-input mt-1 flex-shrink-0"
+                               type="checkbox"
+                               role="switch"
+                               id="create_portal_account"
+                               name="create_portal_account"
+                               value="1"
+                               <?= $createAccountChecked ? 'checked' : '' ?>>
                         <label class="form-check-label" for="create_portal_account">
                             <span class="fw-bold text-dark d-block">
                                 <i class="bi bi-shield-lock text-primary me-1"></i> Create Teacher Portal login account
                             </span>
                             <span class="small text-secondary">
-                                Automatically sets username to the generated Teacher Number (e.g. <code>TCH<?= date('Y') ?>0001</code>) with a one-time temporary password shown immediately after saving. The teacher will be required to choose their own password on first sign-in.
+                                Set the teacher’s login username below. A secure one-time temporary password will be generated after saving and required to be changed on first sign-in.
                             </span>
                         </label>
                     </div>
+
+                    <div id="portalUsernameWrap" class="mt-3 pt-3 border-top <?= $createAccountChecked ? '' : 'd-none' ?>" style="border-color: #bfdbfe !important;">
+                        <div class="row g-2 align-items-start">
+                            <div class="col-md-6">
+                                <label for="portal_username" class="form-label fw-semibold small text-dark mb-1">
+                                    Login Username <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-at"></i></span>
+                                    <input type="text"
+                                           class="form-control bg-white font-monospace <?= isset($errors['portal_username']) ? 'is-invalid' : '' ?>"
+                                           id="portal_username"
+                                           name="portal_username"
+                                           maxlength="50"
+                                           pattern="[A-Za-z0-9._\-]{3,50}"
+                                           placeholder="e.g. grace.wanjiku"
+                                           autocomplete="off"
+                                           value="<?= htmlspecialchars($oldPortalUsername) ?>"
+                                           <?= $createAccountChecked ? 'required' : 'disabled' ?>>
+                                </div>
+                                <?php if (isset($errors['portal_username'])): ?>
+                                    <div class="invalid-feedback d-block"><?= htmlspecialchars($errors['portal_username']) ?></div>
+                                <?php else: ?>
+                                    <div class="form-text">3–50 chars: letters, numbers, dots (<code>.</code>), underscores (<code>_</code>), or hyphens (<code>-</code>).</div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
+
+            <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const toggle = document.getElementById('create_portal_account');
+                const wrap = document.getElementById('portalUsernameWrap');
+                const usernameEl = document.getElementById('portal_username');
+                const firstEl = document.getElementById('first_name');
+                const lastEl = document.getElementById('last_name');
+                let userEdited = usernameEl && usernameEl.value.trim() !== '';
+
+                const slug = (str) => (str || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+                const suggestUsername = () => {
+                    if (!usernameEl || userEdited) return;
+                    const f = slug(firstEl?.value);
+                    const l = slug(lastEl?.value);
+                    usernameEl.value = f && l ? `${f}.${l}` : (f || l);
+                };
+
+                usernameEl?.addEventListener('input', () => {
+                    userEdited = usernameEl.value.trim() !== '';
+                });
+                firstEl?.addEventListener('input', suggestUsername);
+                lastEl?.addEventListener('input', suggestUsername);
+
+                const syncToggle = () => {
+                    if (!toggle || !wrap || !usernameEl) return;
+                    const on = toggle.checked;
+                    wrap.classList.toggle('d-none', !on);
+                    usernameEl.disabled = !on;
+                    usernameEl.required = on;
+                    if (on) suggestUsername();
+                };
+                toggle?.addEventListener('change', syncToggle);
+            });
+            </script>
         <?php endif; ?>
 
         <!-- Form Actions -->

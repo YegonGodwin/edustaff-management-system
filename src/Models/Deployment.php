@@ -205,4 +205,36 @@ class Deployment extends Model
         $result = $stmt->fetch();
         return $result ?: null;
     }
+
+    /**
+     * Find deployments by school ID
+     */
+    public function findBySchoolId(int $schoolId): array
+    {
+        $sql = "
+            SELECT d.*,
+                   CONCAT(t.first_name, ' ', t.last_name) as teacher_name,
+                   t.teacher_number,
+                   t.email as teacher_email,
+                   t.phone as teacher_phone
+            FROM {$this->table} d
+            INNER JOIN teachers t ON d.teacher_id = t.id
+            WHERE d.school_id = :school_id
+            ORDER BY d.deployment_date DESC
+        ";
+        
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['school_id' => $schoolId]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Count active teachers by school
+     */
+    public function countActiveTeachersBySchool(int $schoolId): int
+    {
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} WHERE school_id = :school_id AND deployment_status = 'active'");
+        $stmt->execute(['school_id' => $schoolId]);
+        return (int)$stmt->fetchColumn();
+    }
 }

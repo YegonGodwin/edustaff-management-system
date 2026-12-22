@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Core\View;
 use App\Core\Session;
 use App\Models\School;
+use App\Models\Deployment;
 
 /**
  * School Controller
@@ -12,69 +13,59 @@ use App\Models\School;
 class SchoolController
 {
     private School $schoolModel;
+    private Deployment $deploymentModel;
 
     public function __construct()
     {
         $this->schoolModel = new School();
+        $this->deploymentModel = new Deployment();
     }
 
     /**
-     * List all schools with filters, summary stats, and pagination
+     * List all schools
      */
     public function index(): void
     {
         AuthController::requireAuth();
 
-        $page = max(1, (int)($_GET['page'] ?? 1));
+        // Get filters
+        $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
         $perPage = 10;
-
+        
         $filters = [
-            'search' => trim($_GET['search'] ?? ''),
-            'county' => trim($_GET['county'] ?? ''),
-            'school_type' => trim($_GET['type'] ?? ''),
-            'status' => trim($_GET['status'] ?? ''),
+            'search' => $_GET['search'] ?? '',
+            'county' => $_GET['county'] ?? '',
+            'school_type' => $_GET['type'] ?? '',
+            'status' => $_GET['status'] ?? ''
         ];
 
+        // Get schools
         $schools = $this->schoolModel->paginate($page, $perPage, $filters);
         $totalSchools = $this->schoolModel->countWithFilters($filters);
-        $totalPages = max(1, (int)ceil($totalSchools / $perPage));
-        if ($page > $totalPages) {
-            $page = $totalPages;
-            $schools = $this->schoolModel->paginate($page, $perPage, $filters);
-        }
+        $totalPages = ceil($totalSchools / $perPage);
 
-        $summary = $this->schoolModel->getCapacitySummary();
-        $summary['total_all'] = $this->schoolModel->count();
-        $summary['active_teachers'] = $this->schoolModel->countTotalActiveDeployments();
-        $summary['open_seats'] = max(0, $summary['total_capacity'] - $summary['active_teachers']);
-        $summary['fill_rate'] = $summary['total_capacity'] > 0
-            ? min(100, (int)round(($summary['active_teachers'] / $summary['total_capacity']) * 100))
-            : 0;
-
+        // Get counties for filter
         $counties = $this->schoolModel->getCounties();
 
         View::renderWithLayout('schools/index', [
             'title' => 'Schools - Teacher Management System',
-            'pageTitle' => 'Schools',
-            'activeNav' => 'schools',
             'schools' => $schools,
-            'summary' => $summary,
-            'counties' => $counties,
-            'filters' => $filters,
             'currentPage' => $page,
             'totalPages' => $totalPages,
             'totalSchools' => $totalSchools,
+            'filters' => $filters,
+            'counties' => $counties
         ]);
     }
 
     /**
-     * Show school profile and deployed teachers
+     * Show school details
      */
     public function show(string $id): void
     {
         AuthController::requireAuth();
 
-        $school = $this->schoolModel->findWithStats((int)$id);
+        $school = $this->schoolModel->findById((int)$id);
 
         if (!$school) {
             Session::flash('error', 'School not found');
@@ -82,42 +73,35 @@ class SchoolController
             exit;
         }
 
-        $deployments = $this->schoolModel->getDeploymentsBySchool((int)$id);
+        // Get deployments for this school
+        $deployments = $this->deploymentModel->findBySchoolId((int)$id);
+        
+        // Get active teachers count
+        $activeTeachers = $this->deploymentModel->countActiveTeachersBySchool((int)$id);
 
         View::renderWithLayout('schools/show', [
-            'title' => $school['school_name'] . ' - Schools',
-            'pageTitle' => $school['school_name'],
-            'activeNav' => 'schools',
+            'title' => $school['school_name'] . ' - School Details',
             'school' => $school,
             'deployments' => $deployments,
+            'activeTeachers' => $activeTeachers
         ]);
     }
 
     /**
-     * Show create school form
+     * Show create form
      */
     public function create(): void
     {
         AuthController::requireAuth();
 
-        $suggestedCode = $this->schoolModel->generateSchoolCode();
-
         View::renderWithLayout('schools/create', [
-            'title' => 'Add New School - Teacher Management System',
-            'pageTitle' => 'Add School',
-            'activeNav' => 'schools_create',
-            'school' => [
-                'school_code' => $suggestedCode,
-                'status' => 'active',
-                'total_students' => 0,
-                'teacher_capacity' => 0,
-            ],
-            'suggestedCode' => $suggestedCode,
+            'title' => 'Add New School',
+            'school' => []
         ]);
     }
 
     /**
-     * Store a new school
+     * Store new school
      */
     public function store(): void
     {
@@ -128,7 +112,10 @@ class SchoolController
             exit;
         }
 
+        // Get form data
         $data = $this->getFormData();
+
+        // Validate
         $errors = $this->schoolModel->validate($data);
 
         if (!empty($errors)) {
@@ -138,21 +125,26 @@ class SchoolController
             exit;
         }
 
+        // Generate school code if not provided
+        if (empty($data['school_code'])) {
+            $data['school_code'] = $this->schoolModel->generateSchoolCode($data['county']);
+        }
+
+        // Create school
         $schoolId = $this->schoolModel->create($data);
 
         if ($schoolId) {
-            Session::flash('success', 'School "' . $data['school_name'] . '" added successfully.');
+            Session::flash('success', 'School created successfully');
             header('Location: /teacher-management-system/public/schools/' . $schoolId);
         } else {
-            Session::flash('error', 'Failed to create school. Please try again.');
-            Session::set('old_input', $data);
+            Session::flash('error', 'Failed to create school');
             header('Location: /teacher-management-system/public/schools/create');
         }
         exit;
     }
 
     /**
-     * Show edit school form
+     * Show edit form
      */
     public function edit(string $id): void
     {
@@ -167,15 +159,13 @@ class SchoolController
         }
 
         View::renderWithLayout('schools/edit', [
-            'title' => 'Edit ' . $school['school_name'] . ' - Schools',
-            'pageTitle' => 'Edit School',
-            'activeNav' => 'schools',
-            'school' => $school,
+            'title' => 'Edit School - ' . $school['school_name'],
+            'school' => $school
         ]);
     }
 
     /**
-     * Update an existing school
+     * Update school
      */
     public function update(string $id): void
     {
@@ -194,11 +184,12 @@ class SchoolController
             exit;
         }
 
+        // Get form data
         $data = $this->getFormData();
-        $dataForValidation = $data;
-        $dataForValidation['id'] = (int)$id;
+        $data['id'] = (int)$id;
 
-        $errors = $this->schoolModel->validate($dataForValidation, true);
+        // Validate
+        $errors = $this->schoolModel->validate($data, true);
 
         if (!empty($errors)) {
             Session::set('errors', $errors);
@@ -207,21 +198,21 @@ class SchoolController
             exit;
         }
 
+        // Update school
         $success = $this->schoolModel->update((int)$id, $data);
 
         if ($success) {
-            Session::flash('success', 'School "' . $data['school_name'] . '" updated successfully.');
+            Session::flash('success', 'School updated successfully');
             header('Location: /teacher-management-system/public/schools/' . $id);
         } else {
-            Session::flash('error', 'Failed to update school. Please try again.');
-            Session::set('old_input', $data);
+            Session::flash('error', 'Failed to update school');
             header('Location: /teacher-management-system/public/schools/' . $id . '/edit');
         }
         exit;
     }
 
     /**
-     * Delete a school
+     * Delete school
      */
     public function delete(string $id): void
     {
@@ -232,7 +223,7 @@ class SchoolController
             exit;
         }
 
-        $school = $this->schoolModel->findWithStats((int)$id);
+        $school = $this->schoolModel->findById((int)$id);
 
         if (!$school) {
             Session::flash('error', 'School not found');
@@ -240,9 +231,11 @@ class SchoolController
             exit;
         }
 
-        $activeCount = (int)($school['active_teachers'] ?? 0);
-        if ($activeCount > 0) {
-            Session::flash('error', 'Cannot delete "' . $school['school_name'] . '" while it has ' . $activeCount . ' active teacher deployment(s). Reassign or complete them first.');
+        // Check if school has active deployments
+        $activeDeployments = $this->deploymentModel->countActiveTeachersBySchool((int)$id);
+        
+        if ($activeDeployments > 0) {
+            Session::flash('error', 'Cannot delete school with active teacher deployments');
             header('Location: /teacher-management-system/public/schools/' . $id);
             exit;
         }
@@ -250,9 +243,9 @@ class SchoolController
         $success = $this->schoolModel->delete((int)$id);
 
         if ($success) {
-            Session::flash('success', 'School "' . $school['school_name'] . '" deleted successfully.');
+            Session::flash('success', 'School deleted successfully');
         } else {
-            Session::flash('error', 'Failed to delete school.');
+            Session::flash('error', 'Failed to delete school');
         }
 
         header('Location: /teacher-management-system/public/schools');
@@ -260,14 +253,14 @@ class SchoolController
     }
 
     /**
-     * Extract and normalize school form data from POST
+     * Get form data from POST
      */
     private function getFormData(): array
     {
         return [
-            'school_code' => strtoupper(trim($_POST['school_code'] ?? '')),
+            'school_code' => trim($_POST['school_code'] ?? ''),
             'school_name' => trim($_POST['school_name'] ?? ''),
-            'school_type' => trim($_POST['school_type'] ?? ''),
+            'school_type' => $_POST['school_type'] ?? '',
             'county' => trim($_POST['county'] ?? ''),
             'sub_county' => trim($_POST['sub_county'] ?? ''),
             'ward' => trim($_POST['ward'] ?? ''),
@@ -275,9 +268,9 @@ class SchoolController
             'phone' => trim($_POST['phone'] ?? ''),
             'email' => trim($_POST['email'] ?? ''),
             'principal_name' => trim($_POST['principal_name'] ?? ''),
-            'total_students' => max(0, (int)($_POST['total_students'] ?? 0)),
-            'teacher_capacity' => max(0, (int)($_POST['teacher_capacity'] ?? 0)),
-            'status' => trim($_POST['status'] ?? 'active'),
+            'total_students' => (int)($_POST['total_students'] ?? 0),
+            'teacher_capacity' => (int)($_POST['teacher_capacity'] ?? 0),
+            'status' => $_POST['status'] ?? 'active'
         ];
     }
 }
