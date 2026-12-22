@@ -51,6 +51,11 @@ $resolvedPageTitle = $pageTitle ?? match ($activeNav) {
 $pendingBadge = isset($stats['pending_deployments']) && (int)$stats['pending_deployments'] > 0
     ? (int)$stats['pending_deployments']
     : 0;
+$isTeacherPortal = ($activePortal ?? '') === 'teacher' || $role === 'teacher';
+$portalPendingBadge = (int)($portalOpenRequests ?? 0);
+$brandHomeUrl = $isTeacherPortal ? "{$basePath}/teacher/dashboard" : "{$basePath}/";
+$brandSubLabel = $isTeacherPortal ? 'Teacher Portal' : 'Teacher Management';
+$isAdminRole = in_array($role, ['admin', 'manager'], true);
 
 $renderFlashMessages = static function (): void {
     if (empty($_SESSION['_flash']) || !is_array($_SESSION['_flash'])) {
@@ -105,53 +110,99 @@ $renderFlashMessages = static function (): void {
 
         <!-- Sidebar Navigation -->
         <aside class="app-sidebar" id="appSidebar" aria-label="Main navigation">
-            <a class="sidebar-brand" href="<?= $basePath ?>/">
+            <a class="sidebar-brand" href="<?= $brandHomeUrl ?>">
                 <span class="sidebar-brand-mark">
                     <i class="bi bi-mortarboard-fill"></i>
                 </span>
                 <span class="sidebar-brand-text">
                     <span class="sidebar-brand-name">EduStaff</span>
-                    <span class="sidebar-brand-sub">Teacher Management</span>
+                    <span class="sidebar-brand-sub"><?= $brandSubLabel ?></span>
                 </span>
             </a>
 
             <nav class="sidebar-nav-scroll">
-                <div class="sidebar-section-label">Overview</div>
-                <a href="<?= $basePath ?>/" class="sidebar-link <?= $activeNav === 'dashboard' ? 'active' : '' ?>">
-                    <i class="bi bi-grid-1x2"></i>
-                    <span>Dashboard</span>
-                </a>
-
-                <div class="sidebar-section-label">Workforce</div>
-                <a href="<?= $basePath ?>/teachers" class="sidebar-link <?= $activeNav === 'teachers' ? 'active' : '' ?>">
-                    <i class="bi bi-people"></i>
-                    <span>Teachers</span>
-                </a>
-                <a href="<?= $basePath ?>/schools" class="sidebar-link <?= $activeNav === 'schools' ? 'active' : '' ?>">
-                    <i class="bi bi-buildings"></i>
-                    <span>Schools</span>
-                </a>
-                <a href="<?= $basePath ?>/deployments" class="sidebar-link <?= $activeNav === 'deployments' ? 'active' : '' ?>">
-                    <i class="bi bi-geo-alt"></i>
-                    <span>Deployments</span>
-                    <?php if ($pendingBadge > 0): ?>
-                        <span class="sidebar-link-badge" title="Pending deployments"><?= $pendingBadge ?></span>
+                <?php if ($isTeacherPortal): ?>
+                    <?php if ($isAdminRole): ?>
+                        <a href="<?= $basePath ?>/" class="sidebar-switch-btn mb-3">
+                            <i class="bi bi-arrow-left"></i>
+                            <span>Back to Admin Console</span>
+                        </a>
                     <?php endif; ?>
-                </a>
 
-                <div class="sidebar-section-label">Quick Create</div>
-                <a href="<?= $basePath ?>/teachers/create" class="sidebar-link <?= $activeNav === 'teachers_create' ? 'active' : '' ?>">
-                    <i class="bi bi-person-plus"></i>
-                    <span>Add Teacher</span>
-                </a>
-                <a href="<?= $basePath ?>/schools/create" class="sidebar-link <?= $activeNav === 'schools_create' ? 'active' : '' ?>">
-                    <i class="bi bi-building-add"></i>
-                    <span>Add School</span>
-                </a>
-                <a href="<?= $basePath ?>/deployments/create" class="sidebar-link <?= $activeNav === 'deployments_create' ? 'active' : '' ?>">
-                    <i class="bi bi-plus-square"></i>
-                    <span>New Deployment</span>
-                </a>
+                    <div class="sidebar-section-label">My Workspace</div>
+                    <a href="<?= $basePath ?>/teacher/dashboard" class="sidebar-link <?= $activeNav === 't_dashboard' ? 'active' : '' ?>">
+                        <i class="bi bi-grid-1x2"></i>
+                        <span>My Dashboard</span>
+                    </a>
+                    <a href="<?= $basePath ?>/teacher/deployment" class="sidebar-link <?= $activeNav === 't_deployment' ? 'active' : '' ?>">
+                        <i class="bi bi-building-check"></i>
+                        <span>My Posting</span>
+                    </a>
+                    <a href="<?= $basePath ?>/teacher/profile" class="sidebar-link <?= $activeNav === 't_profile' ? 'active' : '' ?>">
+                        <i class="bi bi-person-vcard"></i>
+                        <span>My Profile</span>
+                    </a>
+
+                    <div class="sidebar-section-label">Requests &amp; Growth</div>
+                    <a href="<?= $basePath ?>/teacher/leave" class="sidebar-link <?= $activeNav === 't_leave' ? 'active' : '' ?>">
+                        <i class="bi bi-calendar2-week"></i>
+                        <span>Leave Requests</span>
+                    </a>
+                    <a href="<?= $basePath ?>/teacher/transfers" class="sidebar-link <?= $activeNav === 't_transfers' ? 'active' : '' ?>">
+                        <i class="bi bi-arrow-left-right"></i>
+                        <span>Transfer Requests</span>
+                        <?php if ($portalPendingBadge > 0): ?>
+                            <span class="sidebar-link-badge" title="Open requests"><?= $portalPendingBadge ?></span>
+                        <?php endif; ?>
+                    </a>
+                    <a href="<?= $basePath ?>/teacher/evaluations" class="sidebar-link <?= $activeNav === 't_evaluations' ? 'active' : '' ?>">
+                        <i class="bi bi-award"></i>
+                        <span>Performance</span>
+                    </a>
+                <?php else: ?>
+                    <div class="sidebar-section-label">Overview</div>
+                    <a href="<?= $basePath ?>/" class="sidebar-link <?= $activeNav === 'dashboard' ? 'active' : '' ?>">
+                        <i class="bi bi-grid-1x2"></i>
+                        <span>Dashboard</span>
+                    </a>
+
+                    <div class="sidebar-section-label">Workforce</div>
+                    <a href="<?= $basePath ?>/teachers" class="sidebar-link <?= $activeNav === 'teachers' ? 'active' : '' ?>">
+                        <i class="bi bi-people"></i>
+                        <span>Teachers</span>
+                    </a>
+                    <a href="<?= $basePath ?>/schools" class="sidebar-link <?= $activeNav === 'schools' ? 'active' : '' ?>">
+                        <i class="bi bi-buildings"></i>
+                        <span>Schools</span>
+                    </a>
+                    <a href="<?= $basePath ?>/deployments" class="sidebar-link <?= $activeNav === 'deployments' ? 'active' : '' ?>">
+                        <i class="bi bi-geo-alt"></i>
+                        <span>Deployments</span>
+                        <?php if ($pendingBadge > 0): ?>
+                            <span class="sidebar-link-badge" title="Pending deployments"><?= $pendingBadge ?></span>
+                        <?php endif; ?>
+                    </a>
+
+                    <div class="sidebar-section-label">Quick Create</div>
+                    <a href="<?= $basePath ?>/teachers/create" class="sidebar-link <?= $activeNav === 'teachers_create' ? 'active' : '' ?>">
+                        <i class="bi bi-person-plus"></i>
+                        <span>Add Teacher</span>
+                    </a>
+                    <a href="<?= $basePath ?>/schools/create" class="sidebar-link <?= $activeNav === 'schools_create' ? 'active' : '' ?>">
+                        <i class="bi bi-building-add"></i>
+                        <span>Add School</span>
+                    </a>
+                    <a href="<?= $basePath ?>/deployments/create" class="sidebar-link <?= $activeNav === 'deployments_create' ? 'active' : '' ?>">
+                        <i class="bi bi-plus-square"></i>
+                        <span>New Deployment</span>
+                    </a>
+
+                    <div class="sidebar-section-label">Portals</div>
+                    <a href="<?= $basePath ?>/teacher/dashboard" class="sidebar-link">
+                        <i class="bi bi-person-workspace"></i>
+                        <span>Teacher Portal</span>
+                    </a>
+                <?php endif; ?>
             </nav>
 
             <div class="sidebar-footer">
@@ -191,18 +242,20 @@ $renderFlashMessages = static function (): void {
                 </div>
 
                 <div class="topbar-right">
-                    <form action="<?= $basePath ?>/teachers" method="GET" class="topbar-search" role="search">
-                        <i class="bi bi-search"></i>
-                        <input
-                            type="search"
-                            name="search"
-                            id="topbarGlobalSearch"
-                            placeholder="Search teachers..."
-                            value="<?= htmlspecialchars($_GET['search'] ?? '') ?>"
-                            autocomplete="off"
-                            aria-label="Search teachers">
-                        <span class="topbar-search-kbd">/</span>
-                    </form>
+                    <?php if (!$isTeacherPortal): ?>
+                        <form action="<?= $basePath ?>/teachers" method="GET" class="topbar-search" role="search">
+                            <i class="bi bi-search"></i>
+                            <input
+                                type="search"
+                                name="search"
+                                id="topbarGlobalSearch"
+                                placeholder="Search teachers..."
+                                value="<?= htmlspecialchars($_GET['search'] ?? '') ?>"
+                                autocomplete="off"
+                                aria-label="Search teachers">
+                            <span class="topbar-search-kbd">/</span>
+                        </form>
+                    <?php endif; ?>
 
                     <div class="topbar-date-pill">
                         <i class="bi bi-calendar3 text-muted"></i>
@@ -263,14 +316,18 @@ $renderFlashMessages = static function (): void {
     </div>
 <?php else: ?>
     <div class="guest-shell">
-        <main class="guest-main container">
-            <div class="row justify-content-center">
-                <div class="col-md-5">
-                    <?php $renderFlashMessages(); ?>
-                </div>
-            </div>
+        <?php if (!empty($fullBleedGuest)): ?>
             <?= $content ?? '' ?>
-        </main>
+        <?php else: ?>
+            <main class="guest-main container">
+                <div class="row justify-content-center">
+                    <div class="col-md-5">
+                        <?php $renderFlashMessages(); ?>
+                    </div>
+                </div>
+                <?= $content ?? '' ?>
+            </main>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 

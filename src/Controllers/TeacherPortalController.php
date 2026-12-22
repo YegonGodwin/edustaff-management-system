@@ -1,0 +1,542 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Core\View;
+use App\Core\Session;
+use App\Models\Teacher;
+use App\Models\School;
+use App\Models\TeacherPortal;
+
+/**
+ * Teacher Self-Service Portal Controller
+ *
+ * Accessible to:
+ *  - Authenticated teachers (scoped strictly to their linked teacher record)
+ *  - Admins & managers (preview mode with teacher selector via ?teacher_id=)
+ */
+class TeacherPortalController
+{
+    private TeacherPortal $portal;
+    private Teacher $teacherModel;
+    private School $schoolModel;
+
+    public function __construct()
+    {
+        $this->portal = new TeacherPortal();
+        $this->teacherModel = new Teacher();
+        $this->schoolModel = new School();
+    }
+
+    /**
+     * Teacher Dashboard Overview
+     */
+    public function dashboard(): void
+    {
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+
+        $currentDeployment = null;
+        $deployments = [];
+        $leaveSummary = [
+            'entitlement' => TeacherPortal::ANNUAL_LEAVE_ENTITLEMENT,
+            'annual_used' => 0,
+            'annual_pending' => 0,
+            'annual_remaining' => TeacherPortal::ANNUAL_LEAVE_ENTITLEMENT,
+            'sick_used' => 0,
+            'pending_count' => 0,
+            'approved_count' => 0,
+            'used_pct' => 0,
+        ];
+        $recentLeaves = [];
+        $recentTransfers = [];
+        $pendingTransfers = 0;
+        $evaluations = [];
+        $latestEval = null;
+        $previousEval = null;
+
+        if ($teacher) {
+            $tid = (int)$teacher['id'];
+            $currentDeployment = $this->portal->getCurrentDeployment($tid);
+            $deployments = $this->portal->getDeploymentHistory($tid);
+            $leaveSummary = $this->portal->getLeaveSummary($tid);
+            $recentLeaves = $this->portal->getLeaveRecords($tid, 5);
+            $recentTransfers = $this->portal->getTransferRequests($tid, 5);
+            $pendingTransfers = $this->portal->countPendingTransfers($tid);
+            $evaluations = $this->portal->getEvaluations($tid, 4);
+            $latestEval = $evaluations[0] ?? null;
+            $previousEval = $evaluations[1] ?? null;
+        }
+
+        $schools = $this->schoolModel->findAllActive();
+        $hour = (int)date('G');
+        $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
+
+        $radarData = [
+            'labels' => ['Academic', 'Professionalism', 'Engagement', 'Innovation'],
+            'values' => $latestEval ? [
+                (float)$latestEval['academic_performance'],
+                (float)$latestEval['professionalism'],
+                (float)$latestEval['student_engagement'],
+                (float)$latestEval['innovation'],
+            ] : [0, 0, 0, 0],
+            'hasData' => $latestEval !== null,
+        ];
+
+        $this->renderPortal('teacher/dashboard', array_merge($ctx, [
+            'title' => 'My Dashboard - Teacher Portal',
+            'pageTitle' => 'My Dashboard',
+            'activeNav' => 't_dashboard',
+            'useCharts' => true,
+            'greeting' => $greeting,
+            'currentDeployment' => $currentDeployment,
+            'deployments' => $deployments,
+            'leaveSummary' => $leaveSummary,
+            'recentLeaves' => $recentLeaves,
+            'recentTransfers' => $recentTransfers,
+            'pendingTransfers' => $pendingTransfers,
+            'openRequestsCount' => $leaveSummary['pending_count'] + $pendingTransfers,
+            'evaluations' => $evaluations,
+            'latestEval' => $latestEval,
+            'previousEval' => $previousEval,
+            'radarData' => $radarData,
+            'schools' => $schools,
+            'tenure' => $currentDeployment ? TeacherPortal::formatTenure($currentDeployment['deployment_date']) : null,
+            'serviceDuration' => $teacher ? TeacherPortal::formatTenure($teacher['hire_date']) : null,
+        ]));
+    }
+
+    /**
+     * Leave Requests Page
+     */
+    public function leave(): void
+    {
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+
+        $leaveRecords = $teacher ? $this->portal->getLeaveRecords((int)$teacher['id']) : [];
+        $leaveSummary = $teacher ? $this->portal->getLeaveSummary((int)$teacher['id']) : [
+            'entitlement' => TeacherPortal::ANNUAL_LEAVE_ENTITLEMENT,
+            'annual_used' => 0,
+            'annual_pending' => 0,
+            'annual_remaining' => TeacherPortal::ANNUAL_LEAVE_ENTITLEMENT,
+            'sick_used' => 0,
+            'pending_count' => 0,
+            'approved_count' => 0,
+            'used_pct' => 0,
+        ];
+
+        $this->renderPortal('teacher/leave', array_merge($ctx, [
+            'title' => 'Leave Requests - Teacher Portal',
+            'pageTitle' => 'Leave Requests',
+            'activeNav' => 't_leave',
+            'leaveRecords' => $leaveRecords,
+            'leaveSummary' => $leaveSummary,
+        ]));
+    }
+
+    /**
+     * Submit a new leave request
+     */
+    public function storeLeave(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /teacher-management-system/public/teacher/leave');
+            exit;
+        }
+
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+        $redirectTo = $this->safeReturnUrl($_POST['return_to'] ?? '', '/teacher-management-system/public/teacher/leave');
+
+        if (!$teacher) {
+            Session::flash('error', 'No teacher profile is linked to submit a leave request.');
+            header('Location: ' . $redirectTo);
+            exit;
+        }
+
+        $validTypes = ['annual', 'sick', 'maternity', 'paternity', 'study', 'unpaid', 'other'];
+        $leaveType = trim($_POST['leave_type'] ?? '');
+        $startDate = trim($_POST['start_date'] ?? '');
+        $endDate = trim($_POST['end_date'] ?? '');
+        $reason = trim($_POST['reason'] ?? '');
+
+        $errors = [];
+        if (!in_array($leaveType, $validTypes, true)) {
+            $errors[] = 'Please select a valid leave type.';
+        }
+        if (!$this->isValidDate($startDate) || !$this->isValidDate($endDate)) {
+            $errors[] = 'Please provide valid start and end dates.';
+        } elseif ($endDate < $startDate) {
+            $errors[] = 'End date cannot be earlier than start date.';
+        }
+
+        if ($reason === '') {
+            $errors[] = 'Please provide a brief reason for your leave request.';
+        }
+
+        $daysCount = 0;
+        if (empty($errors)) {
+            $start = new \DateTimeImmutable($startDate);
+            $end = new \DateTimeImmutable($endDate);
+            $daysCount = (int)$start->diff($end)->days + 1;
+
+            if ($this->portal->hasOverlappingLeave((int)$teacher['id'], $startDate, $endDate)) {
+                $errors[] = 'These dates overlap with an existing pending or approved leave request.';
+            }
+
+            if ($leaveType === 'annual') {
+                $summary = $this->portal->getLeaveSummary((int)$teacher['id']);
+                if ($daysCount > $summary['annual_remaining']) {
+                    $errors[] = "Requested {$daysCount} day(s) exceeds your remaining annual leave balance ({$summary['annual_remaining']} days).";
+                }
+            }
+        }
+
+        if (!empty($errors)) {
+            Session::flash('error', implode(' ', $errors));
+            header('Location: ' . $redirectTo);
+            exit;
+        }
+
+        $id = $this->portal->createLeaveRequest([
+            'teacher_id' => (int)$teacher['id'],
+            'leave_type' => $leaveType,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'days_count' => $daysCount,
+            'reason' => $reason,
+        ]);
+
+        if ($id) {
+            Session::flash('success', "Leave request submitted ({$daysCount} day" . ($daysCount > 1 ? 's' : '') . "). Awaiting administrator review.");
+        } else {
+            Session::flash('error', 'Failed to submit leave request. Please try again.');
+        }
+
+        header('Location: ' . $redirectTo);
+        exit;
+    }
+
+    /**
+     * Cancel a pending leave request
+     */
+    public function cancelLeave(string $id): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /teacher-management-system/public/teacher/leave');
+            exit;
+        }
+
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+
+        if ($teacher && $this->portal->cancelLeaveRequest((int)$id, (int)$teacher['id'])) {
+            Session::flash('success', 'Leave request cancelled.');
+        } else {
+            Session::flash('error', 'Unable to cancel this leave request.');
+        }
+
+        header('Location: /teacher-management-system/public/teacher/leave');
+        exit;
+    }
+
+    /**
+     * Transfer Requests Page
+     */
+    public function transfers(): void
+    {
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+
+        $currentDeployment = $teacher ? $this->portal->getCurrentDeployment((int)$teacher['id']) : null;
+        $transfers = $teacher ? $this->portal->getTransferRequests((int)$teacher['id']) : [];
+        $schools = $this->schoolModel->findAllActive();
+
+        $this->renderPortal('teacher/transfers', array_merge($ctx, [
+            'title' => 'Transfer Requests - Teacher Portal',
+            'pageTitle' => 'Transfer Requests',
+            'activeNav' => 't_transfers',
+            'currentDeployment' => $currentDeployment,
+            'transfers' => $transfers,
+            'schools' => $schools,
+        ]));
+    }
+
+    /**
+     * Submit a new transfer request
+     */
+    public function storeTransfer(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /teacher-management-system/public/teacher/transfers');
+            exit;
+        }
+
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+        $redirectTo = $this->safeReturnUrl($_POST['return_to'] ?? '', '/teacher-management-system/public/teacher/transfers');
+
+        if (!$teacher) {
+            Session::flash('error', 'No teacher profile is linked to submit a transfer request.');
+            header('Location: ' . $redirectTo);
+            exit;
+        }
+
+        $currentDeployment = $this->portal->getCurrentDeployment((int)$teacher['id']);
+        if (!$currentDeployment) {
+            Session::flash('error', 'You must have an active school deployment before requesting a transfer.');
+            header('Location: ' . $redirectTo);
+            exit;
+        }
+
+        $requestedSchoolId = (int)($_POST['requested_school_id'] ?? 0);
+        $priority = trim($_POST['priority'] ?? 'medium');
+        $reason = trim($_POST['reason'] ?? '');
+        $validPriorities = ['low', 'medium', 'high', 'urgent'];
+
+        $errors = [];
+        if ($requestedSchoolId <= 0 || !$this->schoolModel->findById($requestedSchoolId)) {
+            $errors[] = 'Please select a valid destination school.';
+        } elseif ($requestedSchoolId === (int)$currentDeployment['school_id']) {
+            $errors[] = 'Destination school must be different from your current school.';
+        }
+
+        if (!in_array($priority, $validPriorities, true)) {
+            $priority = 'medium';
+        }
+
+        if ($reason === '') {
+            $errors[] = 'Please explain your reason for requesting this transfer.';
+        }
+
+        if (!empty($errors)) {
+            Session::flash('error', implode(' ', $errors));
+            header('Location: ' . $redirectTo);
+            exit;
+        }
+
+        $id = $this->portal->createTransferRequest([
+            'teacher_id' => (int)$teacher['id'],
+            'current_school_id' => (int)$currentDeployment['school_id'],
+            'requested_school_id' => $requestedSchoolId,
+            'priority' => $priority,
+            'reason' => $reason,
+        ]);
+
+        if ($id) {
+            Session::flash('success', 'Transfer request submitted and queued for review.');
+        } else {
+            Session::flash('error', 'Failed to submit transfer request. Please try again.');
+        }
+
+        header('Location: ' . $redirectTo);
+        exit;
+    }
+
+    /**
+     * Withdraw a pending transfer request
+     */
+    public function withdrawTransfer(string $id): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /teacher-management-system/public/teacher/transfers');
+            exit;
+        }
+
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+
+        if ($teacher && $this->portal->withdrawTransferRequest((int)$id, (int)$teacher['id'])) {
+            Session::flash('success', 'Transfer request withdrawn.');
+        } else {
+            Session::flash('error', 'Unable to withdraw this transfer request.');
+        }
+
+        header('Location: /teacher-management-system/public/teacher/transfers');
+        exit;
+    }
+
+    /**
+     * Current Deployment & Career Posting History (Print-friendly)
+     */
+    public function deployment(): void
+    {
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+
+        $currentDeployment = $teacher ? $this->portal->getCurrentDeployment((int)$teacher['id']) : null;
+        $deployments = $teacher ? $this->portal->getDeploymentHistory((int)$teacher['id']) : [];
+
+        $this->renderPortal('teacher/deployment', array_merge($ctx, [
+            'title' => 'My Posting - Teacher Portal',
+            'pageTitle' => 'My Posting',
+            'activeNav' => 't_deployment',
+            'currentDeployment' => $currentDeployment,
+            'deployments' => $deployments,
+            'tenure' => $currentDeployment ? TeacherPortal::formatTenure($currentDeployment['deployment_date']) : null,
+        ]));
+    }
+
+    /**
+     * Performance Evaluations & Growth Page
+     */
+    public function evaluations(): void
+    {
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+
+        $evaluations = $teacher ? $this->portal->getEvaluations((int)$teacher['id']) : [];
+        $latestEval = $evaluations[0] ?? null;
+
+        $radarData = [
+            'labels' => ['Academic', 'Professionalism', 'Engagement', 'Innovation'],
+            'values' => $latestEval ? [
+                (float)$latestEval['academic_performance'],
+                (float)$latestEval['professionalism'],
+                (float)$latestEval['student_engagement'],
+                (float)$latestEval['innovation'],
+            ] : [0, 0, 0, 0],
+            'hasData' => $latestEval !== null,
+        ];
+
+        $this->renderPortal('teacher/evaluations', array_merge($ctx, [
+            'title' => 'Performance & Growth - Teacher Portal',
+            'pageTitle' => 'Performance',
+            'activeNav' => 't_evaluations',
+            'useCharts' => true,
+            'evaluations' => $evaluations,
+            'latestEval' => $latestEval,
+            'radarData' => $radarData,
+        ]));
+    }
+
+    /**
+     * Teacher Self-Service Profile Page
+     */
+    public function profile(): void
+    {
+        $ctx = $this->resolveContext();
+        $this->renderPortal('teacher/profile', array_merge($ctx, [
+            'title' => 'My Profile - Teacher Portal',
+            'pageTitle' => 'My Profile',
+            'activeNav' => 't_profile',
+        ]));
+    }
+
+    /**
+     * Update only personal/editable fields (HR fields stay read-only)
+     */
+    public function updateProfile(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /teacher-management-system/public/teacher/profile');
+            exit;
+        }
+
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+
+        if (!$teacher) {
+            Session::flash('error', 'No teacher profile is linked to update.');
+            header('Location: /teacher-management-system/public/teacher/profile');
+            exit;
+        }
+
+        $allowedUpdate = [
+            'phone' => trim($_POST['phone'] ?? ''),
+            'address' => trim($_POST['address'] ?? ''),
+            'city' => trim($_POST['city'] ?? ''),
+            'county' => trim($_POST['county'] ?? ''),
+            'emergency_contact_name' => trim($_POST['emergency_contact_name'] ?? ''),
+            'emergency_contact_phone' => trim($_POST['emergency_contact_phone'] ?? ''),
+        ];
+
+        if ($this->teacherModel->update((int)$teacher['id'], $allowedUpdate)) {
+            Session::flash('success', 'Your contact and emergency details have been updated.');
+        } else {
+            Session::flash('error', 'Failed to update profile. Please try again.');
+        }
+
+        header('Location: /teacher-management-system/public/teacher/profile');
+        exit;
+    }
+
+    // =========================================================================
+    // Internal Context & Layout Helpers
+    // =========================================================================
+
+    private function resolveContext(): array
+    {
+        AuthController::requireAuth();
+
+        $role = Session::get('role', 'user');
+        $isPreviewMode = in_array($role, ['admin', 'manager'], true);
+        $teacherList = [];
+        $teacher = null;
+
+        if ($isPreviewMode) {
+            $teacherList = $this->portal->getAllTeachersForPicker();
+
+            if (isset($_GET['teacher_id']) && (int)$_GET['teacher_id'] > 0) {
+                $selectedId = (int)$_GET['teacher_id'];
+                Session::set('preview_teacher_id', $selectedId);
+            } else {
+                $selectedId = (int)Session::get('preview_teacher_id', 0);
+            }
+
+            if ($selectedId > 0) {
+                $teacher = $this->teacherModel->findById($selectedId);
+            }
+
+            if (!$teacher && !empty($teacherList)) {
+                $teacher = $this->teacherModel->findById((int)$teacherList[0]['id']);
+                if ($teacher) {
+                    Session::set('preview_teacher_id', (int)$teacher['id']);
+                }
+            }
+        } else {
+            // Standard teacher login: match by email via users table
+            $user = (new \App\Models\User())->findById((int)Session::get('user_id'));
+            if ($user && !empty($user['email'])) {
+                $teacher = $this->portal->findTeacherByEmail($user['email']);
+            }
+        }
+
+        $openRequests = 0;
+        if ($teacher) {
+            $leaveSummary = $this->portal->getLeaveSummary((int)$teacher['id']);
+            $openRequests = $leaveSummary['pending_count'] + $this->portal->countPendingTransfers((int)$teacher['id']);
+        }
+
+        return [
+            'teacher' => $teacher,
+            'isPreviewMode' => $isPreviewMode,
+            'teacherList' => $teacherList,
+            'portalOpenRequests' => $openRequests,
+            'activePortal' => 'teacher',
+        ];
+    }
+
+    private function renderPortal(string $view, array $data): void
+    {
+        View::renderWithLayout($view, $data);
+    }
+
+    private function isValidDate(string $date): bool
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            return false;
+        }
+        $dt = \DateTime::createFromFormat('Y-m-d', $date);
+        return $dt && $dt->format('Y-m-d') === $date;
+    }
+
+    private function safeReturnUrl(string $candidate, string $fallback): string
+    {
+        if ($candidate !== '' && str_starts_with($candidate, '/teacher-management-system/public/teacher/')) {
+            return $candidate;
+        }
+        return $fallback;
+    }
+}

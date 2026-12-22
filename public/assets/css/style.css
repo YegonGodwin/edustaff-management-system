@@ -527,6 +527,328 @@ a:hover {
     padding: 2rem 1rem;
 }
 
+/* Split-Screen Auth Experience */
+.auth-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    min-height: 100vh;
+    width: 100%;
+    background: var(--tms-canvas);
+}
+
+.auth-brand-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 2.75rem 3rem;
+    color: #f8fafc;
+    background:
+        radial-gradient(circle at 18% 18%, rgba(37, 99, 235, 0.32), transparent 44%),
+        radial-gradient(circle at 86% 84%, rgba(79, 70, 229, 0.28), transparent 46%),
+        #0f172a;
+    overflow: hidden;
+}
+
+.auth-brand-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8), transparent 90%);
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8), transparent 90%);
+    pointer-events: none;
+}
+
+.auth-brand-inner {
+    position: relative;
+    z-index: 1;
+}
+
+.auth-brand-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8rem;
+    text-decoration: none;
+}
+
+.auth-brand-headline {
+    font-size: clamp(1.9rem, 2.8vw, 2.65rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: #ffffff;
+    margin: 0 0 1rem;
+    max-width: 18ch;
+}
+
+.auth-brand-desc {
+    color: #cbd5e1;
+    font-size: 0.98rem;
+    line-height: 1.65;
+    max-width: 44ch;
+    margin: 0 0 2rem;
+}
+
+.auth-feature-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.auth-feature-item {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    color: #e2e8f0;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.auth-feature-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: rgba(59, 130, 246, 0.16);
+    border: 1px solid rgba(96, 165, 250, 0.24);
+    color: #93c5fd;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    flex-shrink: 0;
+}
+
+.auth-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+    padding-top: 1.75rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.auth-stat-tile {
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 12px;
+    padding: 0.85rem 1rem;
+}
+
+.auth-stat-value {
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #ffffff;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.auth-stat-label {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #94a3b8;
+    margin-top: 0.2rem;
+}
+
+.auth-form-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2.5rem 2rem;
+    background:
+        radial-gradient(circle at 85% 15%, rgba(37, 99, 235, 0.05), transparent 38%),
+        var(--tms-canvas);
+}
+
+.auth-form-container {
+    width: 100%;
+    max-width: 440px;
+}
+
+.auth-mobile-brand {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    margin-bottom: 1.5rem;
+}
+
+.auth-card {
+    background: var(--tms-surface);
+    border: 1px solid var(--tms-border);
+    border-radius: 18px;
+    padding: 2.25rem;
+    box-shadow: 0 18px 40px -24px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.auth-card-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--tms-primary);
+    background: var(--tms-primary-soft);
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    margin-bottom: 0.9rem;
+}
+
+.auth-card-title {
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--tms-text);
+    margin: 0 0 0.35rem;
+    line-height: 1.2;
+}
+
+.auth-card-subtitle {
+    font-size: 0.88rem;
+    color: var(--tms-text-muted);
+    margin: 0 0 1.5rem;
+}
+
+.auth-input-wrap {
+    position: relative;
+}
+
+.auth-input-icon {
+    position: absolute;
+    left: 0.9rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--tms-text-faint);
+    font-size: 1rem;
+    pointer-events: none;
+    transition: color 0.15s ease;
+}
+
+.auth-input {
+    height: 46px;
+    padding-left: 2.6rem;
+    padding-right: 0.95rem;
+    border-radius: 10px;
+    border: 1px solid var(--tms-border);
+    background: var(--tms-surface-muted);
+    font-size: 0.9rem;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-input.has-toggle {
+    padding-right: 2.8rem;
+}
+
+.auth-input:focus {
+    background: #ffffff;
+    border-color: var(--tms-primary);
+    box-shadow: 0 0 0 3px var(--tms-primary-ring);
+}
+
+.auth-input-wrap:focus-within .auth-input-icon {
+    color: var(--tms-primary);
+}
+
+.auth-password-toggle {
+    position: absolute;
+    right: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 34px;
+    height: 34px;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    color: var(--tms-text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.auth-password-toggle:hover {
+    background: #e2e8f0;
+    color: var(--tms-text);
+}
+
+.auth-submit-btn {
+    height: 46px;
+    border-radius: 10px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.auth-demo-box {
+    margin-top: 1.5rem;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    background: var(--tms-surface-muted);
+    border: 1px dashed #cbd5e1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.auth-demo-creds {
+    font-size: 0.78rem;
+    color: var(--tms-text-secondary);
+    line-height: 1.4;
+}
+
+.auth-demo-creds code {
+    font-size: 0.75rem;
+    color: var(--tms-text);
+    background: #ffffff;
+    border: 1px solid var(--tms-border);
+    padding: 0.1rem 0.35rem;
+    border-radius: 5px;
+}
+
+.auth-footer-note {
+    text-align: center;
+    margin-top: 1.5rem;
+    font-size: 0.78rem;
+    color: var(--tms-text-faint);
+}
+
+@media (max-width: 991.98px) {
+    .auth-split {
+        grid-template-columns: 1fr;
+    }
+
+    .auth-brand-panel {
+        display: none;
+    }
+
+    .auth-mobile-brand {
+        display: inline-flex;
+        width: 100%;
+    }
+
+    .auth-form-panel {
+        padding: 2rem 1.25rem;
+    }
+
+    .auth-card {
+        padding: 1.75rem;
+    }
+}
+
 /* ============================================================================
    Global Components (Cards, Buttons, Badges, Tables, Forms, Flash Alerts)
    ============================================================================ */
@@ -1252,6 +1574,125 @@ a:hover {
 .action-tile:hover .action-tile-arrow {
     transform: translateX(3px);
     color: var(--tms-primary);
+}
+
+.action-tile:disabled,
+.action-tile[disabled] {
+    opacity: 0.58;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+    border-color: var(--tms-border) !important;
+}
+
+/* ============================================================================
+   Teacher Self-Service Portal
+   ============================================================================ */
+
+.sidebar-switch-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.52rem 0.75rem;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #93c5fd;
+    background: rgba(37, 99, 235, 0.14);
+    border: 1px solid rgba(96, 165, 250, 0.25);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-switch-btn:hover {
+    background: rgba(37, 99, 235, 0.25);
+    color: #ffffff;
+}
+
+.portal-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.75rem 1.15rem;
+    border-radius: 12px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+}
+
+.portal-preview-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #1d4ed8;
+    background: #dbeafe;
+    padding: 0.24rem 0.6rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.teacher-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    padding: 1.5rem 1.75rem;
+    border-radius: var(--tms-radius-lg);
+    color: #f8fafc;
+    background:
+        radial-gradient(circle at 88% 20%, rgba(59, 130, 246, 0.34), transparent 45%),
+        radial-gradient(circle at 12% 90%, rgba(79, 70, 229, 0.25), transparent 45%),
+        #0f172a;
+    box-shadow: var(--tms-shadow-sm);
+}
+
+.teacher-hero-avatar {
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+    color: #ffffff;
+    font-size: 1.35rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.38);
+}
+
+.teacher-hero-tag {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.7rem;
+    font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 0.18rem 0.55rem;
+    border-radius: 6px;
+}
+
+.teacher-hero-title {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #ffffff;
+    margin: 0 0 0.25rem;
+    line-height: 1.2;
+}
+
+.teacher-hero-sub {
+    font-size: 0.87rem;
+    color: #cbd5e1;
+}
+
+.teacher-hero-sub strong {
+    color: #ffffff;
 }
 
 /* Legacy Compatibility Helpers */

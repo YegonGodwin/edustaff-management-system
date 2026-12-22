@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Core\View;
 use App\Core\Session;
 use App\Models\User;
+use App\Models\School;
 
 /**
  * Authentication Controller
@@ -25,12 +26,33 @@ class AuthController
     {
         // Redirect if already logged in
         if (Session::has('user_id')) {
-            header('Location: /teacher-management-system/public/');
+            $dest = Session::get('role') === 'teacher' ? '/teacher-management-system/public/teacher/dashboard' : '/teacher-management-system/public/';
+            header('Location: ' . $dest);
             exit;
         }
 
+        // Pull lightweight live stats for the sign-in showcase panel
+        $portalStats = [
+            'active_schools' => 0,
+            'counties_count' => 0,
+            'total_capacity' => 0,
+        ];
+
+        try {
+            $schoolSummary = (new School())->getCapacitySummary();
+            $portalStats = [
+                'active_schools' => $schoolSummary['active_schools'],
+                'counties_count' => $schoolSummary['counties_count'],
+                'total_capacity' => $schoolSummary['total_capacity'],
+            ];
+        } catch (\Throwable) {
+            // Keep graceful defaults if DB is temporarily unavailable
+        }
+
         View::renderWithLayout('auth/login', [
-            'title' => 'Login - Teacher Management System'
+            'title' => 'Sign In - Teacher Management System',
+            'fullBleedGuest' => true,
+            'portalStats' => $portalStats,
         ]);
     }
 
@@ -49,6 +71,7 @@ class AuthController
 
         // Validate input
         if (empty($username) || empty($password)) {
+            Session::set('old_username', $username);
             Session::flash('error', 'Please provide both username and password');
             header('Location: /teacher-management-system/public/login');
             exit;
@@ -58,6 +81,7 @@ class AuthController
         $user = $this->userModel->authenticate($username, $password);
 
         if ($user) {
+            Session::remove('old_username');
             // Set session data
             Session::set('user_id', $user['id']);
             Session::set('username', $user['username']);
@@ -65,9 +89,11 @@ class AuthController
             Session::set('role', $user['role']);
 
             Session::flash('success', 'Welcome back, ' . $user['full_name'] . '!');
-            header('Location: /teacher-management-system/public/');
+            $dest = $user['role'] === 'teacher' ? '/teacher-management-system/public/teacher/dashboard' : '/teacher-management-system/public/';
+            header('Location: ' . $dest);
             exit;
         } else {
+            Session::set('old_username', $username);
             Session::flash('error', 'Invalid username or password');
             header('Location: /teacher-management-system/public/login');
             exit;
