@@ -63,7 +63,7 @@ class School extends Model
     }
 
     /**
-     * Get aggregate school capacity and enrollment metrics
+     * Get aggregate school capacity, enrollment, and staffing metrics
      */
     public function getCapacitySummary(): array
     {
@@ -77,13 +77,24 @@ class School extends Model
             WHERE status = 'active'
         ";
 
-        $row = $this->db->query($sql)->fetch();
+        $row = $this->db->query($sql)->fetch() ?: [];
+
+        $totalCapacity = (int)($row['total_capacity'] ?? 0);
+        $totalAll = $this->count();
+        $activeTeachers = $this->countTotalActiveDeployments();
+        $fillRate = $totalCapacity > 0
+            ? min(100, (int)round(($activeTeachers / $totalCapacity) * 100))
+            : 0;
 
         return [
             'active_schools' => (int)($row['active_schools'] ?? 0),
             'counties_count' => (int)($row['counties_count'] ?? 0),
             'total_students' => (int)($row['total_students'] ?? 0),
-            'total_capacity' => (int)($row['total_capacity'] ?? 0),
+            'total_capacity' => $totalCapacity,
+            'total_all' => $totalAll,
+            'active_teachers' => $activeTeachers,
+            'open_seats' => max(0, $totalCapacity - $activeTeachers),
+            'fill_rate' => $fillRate,
         ];
     }
 

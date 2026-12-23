@@ -154,13 +154,13 @@ $otherPending = (int)($stats['pending_transfers'] ?? 0) + (int)($stats['pending_
             </div>
             <div class="kpi-footer">
                 <?php if ($pendingActions > 0): ?>
-                    <span>
+                    <a href="<?= $basePath ?>/requests" class="d-block small">
                         <strong class="text-dark"><?= number_format($stats['pending_deployments']) ?></strong> deployments
                         <?php if ($otherPending > 0): ?>
-                            &middot; <?= number_format($otherPending) ?> HR
+                            &middot; <?= number_format($otherPending) ?> leave/transfer requests
                         <?php endif; ?>
-                    </span>
-                    <a href="<?= $basePath ?>/deployments" class="text-warning fw-semibold">Review <i class="bi bi-arrow-right"></i></a>
+                    </a>
+                    <a href="<?= $basePath ?>/requests" class="text-warning fw-semibold">Review <i class="bi bi-arrow-right"></i></a>
                 <?php else: ?>
                     <span>All approvals up to date</span>
                     <span class="status-pill status-pill-success">Clear</span>

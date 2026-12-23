@@ -9,6 +9,7 @@ use App\Controllers\TeacherController;
 use App\Controllers\TeacherPortalController;
 use App\Controllers\SchoolController;
 use App\Controllers\DeploymentController;
+use App\Controllers\RequestController;
 use App\Controllers\AttendanceController;
 use App\Controllers\PerformanceController;
 use App\Controllers\ReportController;
@@ -50,6 +51,11 @@ $router->get('/deployments/create', [DeploymentController::class, 'create']);
 $router->post('/deployments/store', [DeploymentController::class, 'store']);
 $router->get('/deployments/{id}', [DeploymentController::class, 'show']);
 $router->post('/deployments/{id}/update-status', [DeploymentController::class, 'updateStatus']);
+
+// Request Approvals (admin queue for teacher leave & transfer requests)
+$router->get('/requests', [RequestController::class, 'index']);
+$router->post('/requests/leave/{id}/decision', [RequestController::class, 'decideLeave']);
+$router->post('/requests/transfer/{id}/decision', [RequestController::class, 'decideTransfer']);
 
 // Attendance
 $router->get('/attendance', [AttendanceController::class, 'index']);

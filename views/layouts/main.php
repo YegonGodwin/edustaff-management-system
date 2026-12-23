@@ -32,6 +32,8 @@ if (!isset($activeNav)) {
         $activeNav = 'deployments_create';
     } elseif (str_starts_with($relativePath, '/deployments')) {
         $activeNav = 'deployments';
+    } elseif (str_starts_with($relativePath, '/requests')) {
+        $activeNav = 'requests';
     } elseif (str_starts_with($relativePath, '/attendance')) {
         $activeNav = 'attendance';
     } elseif (str_starts_with($relativePath, '/performance')) {
@@ -51,6 +53,7 @@ $resolvedPageTitle = $pageTitle ?? match ($activeNav) {
     'schools_create' => 'Add School',
     'deployments' => 'Deployments',
     'deployments_create' => 'New Deployment',
+    'requests' => 'Requests',
     'attendance' => 'Attendance',
     'performance' => 'Performance',
     'reports' => 'Reports',
@@ -60,6 +63,7 @@ $resolvedPageTitle = $pageTitle ?? match ($activeNav) {
 $pendingBadge = isset($stats['pending_deployments']) && (int)$stats['pending_deployments'] > 0
     ? (int)$stats['pending_deployments']
     : 0;
+$requestsPendingBadge = ((int)($stats['pending_leaves'] ?? 0)) + ((int)($stats['pending_transfers'] ?? 0));
 $isTeacherPortal = ($activePortal ?? '') === 'teacher' || $role === 'teacher';
 $portalPendingBadge = (int)($portalOpenRequests ?? 0);
 $brandHomeUrl = $isTeacherPortal ? "{$basePath}/teacher/dashboard" : "{$basePath}/";
@@ -194,6 +198,13 @@ $isMinimalShell = !empty($minimalShell) || !empty($_SESSION['must_change_passwor
                     </a>
 
                     <div class="sidebar-section-label">Management</div>
+                    <a href="<?= $basePath ?>/requests" class="sidebar-link <?= $activeNav === 'requests' ? 'active' : '' ?>">
+                        <i class="bi bi-inbox"></i>
+                        <span>Requests</span>
+                        <?php if ($requestsPendingBadge > 0): ?>
+                            <span class="sidebar-link-badge" title="Pending leave &amp; transfer requests"><?= $requestsPendingBadge ?></span>
+                        <?php endif; ?>
+                    </a>
                     <a href="<?= $basePath ?>/attendance" class="sidebar-link <?= $activeNav === 'attendance' ? 'active' : '' ?>">
                         <i class="bi bi-calendar-check"></i>
                         <span>Attendance</span>
@@ -302,6 +313,11 @@ $isMinimalShell = !empty($minimalShell) || !empty($_SESSION['must_change_passwor
                             <li>
                                 <a class="dropdown-item small py-2" href="<?= $basePath ?>/">
                                     <i class="bi bi-grid-1x2 me-2 text-muted"></i>Dashboard
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item small py-2" href="<?= $basePath ?>/requests">
+                                    <i class="bi bi-inbox me-2 text-muted"></i>Requests &amp; Approvals
                                 </a>
                             </li>
                             <li>

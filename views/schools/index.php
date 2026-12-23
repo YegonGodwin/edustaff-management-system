@@ -1,6 +1,18 @@
 <?php
 $basePath = '/teacher-management-system/public';
 
+// Safe defaults so missing summary data renders zeros instead of warnings
+$summary = array_merge([
+    'active_schools' => 0,
+    'counties_count' => 0,
+    'total_students' => 0,
+    'total_capacity' => 0,
+    'total_all' => 0,
+    'active_teachers' => 0,
+    'open_seats' => 0,
+    'fill_rate' => 0,
+], $summary ?? []);
+
 $typeBadgeMap = [
     'primary' => ['label' => 'Primary', 'class' => 'soft-chip-info'],
     'secondary' => ['label' => 'Secondary', 'class' => 'soft-chip-primary'],

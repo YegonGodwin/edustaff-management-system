@@ -47,14 +47,18 @@ class SchoolController
         // Get counties for filter
         $counties = $this->schoolModel->getCounties();
 
+        // Aggregate KPI summary for the directory header
+        $summary = $this->schoolModel->getCapacitySummary();
+
         View::renderWithLayout('schools/index', [
             'title' => 'Schools - Teacher Management System',
             'schools' => $schools,
             'currentPage' => $page,
-            'totalPages' => $totalPages,
+            'totalPages' => max(1, $totalPages),
             'totalSchools' => $totalSchools,
             'filters' => $filters,
-            'counties' => $counties
+            'counties' => $counties,
+            'summary' => $summary
         ]);
     }
 
