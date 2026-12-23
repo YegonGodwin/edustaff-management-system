@@ -41,6 +41,31 @@ class Attendance extends Model
     }
 
     /**
+     * Fetch a single attendance record with teacher, school, and recorder details
+     */
+    public function findByIdWithDetails(int $id): ?array
+    {
+        $sql = "
+            SELECT a.*,
+                   CONCAT(t.first_name, ' ', t.last_name) AS teacher_name,
+                   t.teacher_number,
+                   s.school_name,
+                   u.full_name AS recorded_by_name
+            FROM {$this->table} a
+            INNER JOIN teachers t ON a.teacher_id = t.id
+            INNER JOIN schools s ON a.school_id = s.id
+            LEFT JOIN users u ON a.recorded_by = u.id
+            WHERE a.id = :id
+            LIMIT 1
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    /**
      * Get attendance for a date range
      */
     public function findByDateRange(string $startDate, string $endDate, array $filters = []): array
@@ -99,9 +124,10 @@ class Attendance extends Model
                 SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) as late_days,
                 SUM(CASE WHEN status = 'half_day' THEN 1 ELSE 0 END) as half_days,
                 SUM(CASE WHEN status = 'on_leave' THEN 1 ELSE 0 END) as leave_days,
-                SUM(CASE WHEN status = 'sick' THEN 1 ELSE 0 END) as sick_days
+                SUM(CASE WHEN status = 'sick' THEN 1 ELSE 0 END) as sick_days,
+                SUM(CASE WHEN status = 'authorized_absence' THEN 1 ELSE 0 END) as authorized_days
             FROM {$this->table}
-            WHERE teacher_id = :teacher_id 
+            WHERE teacher_id = :teacher_id
             AND attendance_date BETWEEN :start_date AND :end_date
         ";
 
@@ -111,7 +137,7 @@ class Attendance extends Model
             'start_date' => $startDate,
             'end_date' => $endDate
         ]);
-        
+
         return $stmt->fetch() ?: [
             'total_days' => 0,
             'present_days' => 0,
@@ -119,8 +145,126 @@ class Attendance extends Model
             'late_days' => 0,
             'half_days' => 0,
             'leave_days' => 0,
-            'sick_days' => 0
+            'sick_days' => 0,
+            'authorized_days' => 0
         ];
+    }
+
+    /**
+     * Recent attendance records for a single teacher with school context
+     */
+    public function findRecentByTeacher(int $teacherId, int $limit = 6): array
+    {
+        $sql = "
+            SELECT a.*,
+                   s.school_name,
+                   u.full_name AS recorded_by_name
+            FROM {$this->table} a
+            INNER JOIN schools s ON a.school_id = s.id
+            LEFT JOIN users u ON a.recorded_by = u.id
+            WHERE a.teacher_id = :teacher_id
+            ORDER BY a.attendance_date DESC, a.id DESC
+            LIMIT :limit
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':teacher_id', $teacherId, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Aggregate attendance totals for a date range (reports)
+     */
+    public function getRangeSummary(string $startDate, string $endDate, ?int $schoolId = null): array
+    {
+        $sql = "
+            SELECT
+                COUNT(*) AS total_records,
+                COUNT(DISTINCT a.teacher_id) AS total_teachers,
+                COUNT(DISTINCT a.attendance_date) AS total_days,
+                SUM(CASE WHEN a.status = 'present' THEN 1 ELSE 0 END) AS present,
+                SUM(CASE WHEN a.status = 'absent' THEN 1 ELSE 0 END) AS absent,
+                SUM(CASE WHEN a.status = 'late' THEN 1 ELSE 0 END) AS late,
+                SUM(CASE WHEN a.status = 'half_day' THEN 1 ELSE 0 END) AS half_day,
+                SUM(CASE WHEN a.status = 'on_leave' THEN 1 ELSE 0 END) AS on_leave,
+                SUM(CASE WHEN a.status = 'sick' THEN 1 ELSE 0 END) AS sick,
+                SUM(CASE WHEN a.status = 'authorized_absence' THEN 1 ELSE 0 END) AS authorized_absence
+            FROM {$this->table} a
+            WHERE a.attendance_date BETWEEN :start_date AND :end_date
+        ";
+
+        $params = ['start_date' => $startDate, 'end_date' => $endDate];
+
+        if ($schoolId) {
+            $sql .= " AND a.school_id = :school_id";
+            $params['school_id'] = $schoolId;
+        }
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        $row = $stmt->fetch() ?: [];
+
+        return [
+            'total_records' => (int)($row['total_records'] ?? 0),
+            'total_teachers' => (int)($row['total_teachers'] ?? 0),
+            'total_days' => (int)($row['total_days'] ?? 0),
+            'present' => (int)($row['present'] ?? 0),
+            'absent' => (int)($row['absent'] ?? 0),
+            'late' => (int)($row['late'] ?? 0),
+            'half_day' => (int)($row['half_day'] ?? 0),
+            'on_leave' => (int)($row['on_leave'] ?? 0),
+            'sick' => (int)($row['sick'] ?? 0),
+            'authorized_absence' => (int)($row['authorized_absence'] ?? 0),
+        ];
+    }
+
+    /**
+     * Teachers ranked by absence volume for a date range (reports)
+     */
+    public function getAbsenteeismLeaders(string $startDate, string $endDate, ?int $schoolId = null, int $limit = 20): array
+    {
+        $sql = "
+            SELECT
+                a.teacher_id,
+                CONCAT(t.first_name, ' ', t.last_name) AS teacher_name,
+                t.teacher_number,
+                s.school_name,
+                COUNT(*) AS total_marked,
+                SUM(CASE WHEN a.status = 'absent' THEN 1 ELSE 0 END) AS absent_days,
+                SUM(CASE WHEN a.status = 'late' THEN 1 ELSE 0 END) AS late_days,
+                SUM(CASE WHEN a.status = 'sick' THEN 1 ELSE 0 END) AS sick_days
+            FROM {$this->table} a
+            INNER JOIN teachers t ON a.teacher_id = t.id
+            INNER JOIN schools s ON a.school_id = s.id
+            WHERE a.attendance_date BETWEEN :start_date AND :end_date
+        ";
+
+        $params = ['start_date' => $startDate, 'end_date' => $endDate];
+
+        if ($schoolId) {
+            $sql .= " AND a.school_id = :school_id";
+            $params['school_id'] = $schoolId;
+        }
+
+        $sql .= "
+            GROUP BY a.teacher_id, s.school_name
+            HAVING absent_days > 0 OR late_days > 0
+            ORDER BY absent_days DESC, late_days DESC, teacher_name ASC
+            LIMIT :limit
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        foreach ($params as $key => $value) {
+            $stmt->bindValue(":{$key}", $value);
+        }
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
     }
 
     /**

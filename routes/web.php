@@ -103,6 +103,7 @@ $router->get('/teacher/transfers', [TeacherPortalController::class, 'transfers']
 $router->post('/teacher/transfers/store', [TeacherPortalController::class, 'storeTransfer']);
 $router->post('/teacher/transfers/{id}/withdraw', [TeacherPortalController::class, 'withdrawTransfer']);
 $router->get('/teacher/deployment', [TeacherPortalController::class, 'deployment']);
+$router->get('/teacher/attendance', [TeacherPortalController::class, 'attendance']);
 $router->get('/teacher/evaluations', [TeacherPortalController::class, 'evaluations']);
 $router->get('/teacher/profile', [TeacherPortalController::class, 'profile']);
 $router->post('/teacher/profile/update', [TeacherPortalController::class, 'updateProfile']);

@@ -152,6 +152,10 @@ $isMinimalShell = !empty($minimalShell) || !empty($_SESSION['must_change_passwor
                         <i class="bi bi-building-check"></i>
                         <span>My Posting</span>
                     </a>
+                    <a href="<?= $basePath ?>/teacher/attendance" class="sidebar-link <?= $activeNav === 't_attendance' ? 'active' : '' ?>">
+                        <i class="bi bi-calendar-check"></i>
+                        <span>My Attendance</span>
+                    </a>
                     <a href="<?= $basePath ?>/teacher/profile" class="sidebar-link <?= $activeNav === 't_profile' ? 'active' : '' ?>">
                         <i class="bi bi-person-vcard"></i>
                         <span>My Profile</span>

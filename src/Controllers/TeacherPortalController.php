@@ -7,6 +7,7 @@ use App\Core\Session;
 use App\Models\Teacher;
 use App\Models\School;
 use App\Models\TeacherPortal;
+use App\Models\Attendance;
 
 /**
  * Teacher Self-Service Portal Controller
@@ -20,12 +21,14 @@ class TeacherPortalController
     private TeacherPortal $portal;
     private Teacher $teacherModel;
     private School $schoolModel;
+    private Attendance $attendanceModel;
 
     public function __construct()
     {
         $this->portal = new TeacherPortal();
         $this->teacherModel = new Teacher();
         $this->schoolModel = new School();
+        $this->attendanceModel = new Attendance();
     }
 
     /**
@@ -54,6 +57,18 @@ class TeacherPortalController
         $evaluations = [];
         $latestEval = null;
         $previousEval = null;
+        $attendanceStats = [
+            'total_days' => 0,
+            'present_days' => 0,
+            'absent_days' => 0,
+            'late_days' => 0,
+            'half_days' => 0,
+            'leave_days' => 0,
+            'sick_days' => 0,
+            'authorized_days' => 0,
+        ];
+        $attendanceRate = 0.0;
+        $recentAttendance = [];
 
         if ($teacher) {
             $tid = (int)$teacher['id'];
@@ -66,6 +81,7 @@ class TeacherPortalController
             $evaluations = $this->portal->getEvaluations($tid, 4);
             $latestEval = $evaluations[0] ?? null;
             $previousEval = $evaluations[1] ?? null;
+            [$attendanceStats, $attendanceRate, $recentAttendance] = $this->attendanceSnapshot($tid, (int)date('Y'), (int)date('n'), 5);
         }
 
         $schools = $this->schoolModel->findAllActive();
@@ -100,6 +116,9 @@ class TeacherPortalController
             'latestEval' => $latestEval,
             'previousEval' => $previousEval,
             'radarData' => $radarData,
+            'attendanceStats' => $attendanceStats,
+            'attendanceRate' => $attendanceRate,
+            'recentAttendance' => $recentAttendance,
             'schools' => $schools,
             'tenure' => $currentDeployment ? TeacherPortal::formatTenure($currentDeployment['deployment_date']) : null,
             'serviceDuration' => $teacher ? TeacherPortal::formatTenure($teacher['hire_date']) : null,
@@ -358,6 +377,70 @@ class TeacherPortalController
     }
 
     /**
+     * My Attendance Records Page
+     */
+    public function attendance(): void
+    {
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+
+        $month = (int)($_GET['month'] ?? date('n'));
+        $year = (int)($_GET['year'] ?? date('Y'));
+
+        if ($month < 1 || $month > 12) {
+            $month = (int)date('n');
+        }
+        if ($year < 2000 || $year > 2100) {
+            $year = (int)date('Y');
+        }
+
+        $defaults = [
+            'total_days' => 0,
+            'present_days' => 0,
+            'absent_days' => 0,
+            'late_days' => 0,
+            'half_days' => 0,
+            'leave_days' => 0,
+            'sick_days' => 0,
+            'authorized_days' => 0,
+        ];
+        $stats = $defaults;
+        $rate = 0.0;
+        $records = [];
+        $calendar = [];
+
+        if ($teacher) {
+            [$stats, $rate, $records] = $this->attendanceSnapshot((int)$teacher['id'], $year, $month, 31);
+            $calendar = $this->attendanceModel->getMonthlyCalendar((int)$teacher['id'], $year, $month);
+        }
+
+        $prevMonth = $month === 1 ? 12 : $month - 1;
+        $prevYear = $month === 1 ? $year - 1 : $year;
+        $nextMonth = $month === 12 ? 1 : $month + 1;
+        $nextYear = $month === 12 ? $year + 1 : $year;
+
+        $isCurrentMonth = ((int)date('n') === $month && (int)date('Y') === $year);
+
+        $this->renderPortal('teacher/attendance', array_merge($ctx, [
+            'title' => 'My Attendance - Teacher Portal',
+            'pageTitle' => 'My Attendance',
+            'activeNav' => 't_attendance',
+            'month' => $month,
+            'year' => $year,
+            'monthLabel' => date('F Y', mktime(0, 0, 0, $month, 1, $year)),
+            'prevMonth' => $prevMonth,
+            'prevYear' => $prevYear,
+            'nextMonth' => $nextMonth,
+            'nextYear' => $nextYear,
+            'isCurrentMonth' => $isCurrentMonth,
+            'attendanceStats' => $stats,
+            'attendanceRate' => $rate,
+            'attendanceRecords' => $records,
+            'calendar' => $calendar,
+        ]));
+    }
+
+    /**
      * Current Deployment & Career Posting History (Print-friendly)
      */
     public function deployment(): void
@@ -521,6 +604,31 @@ class TeacherPortalController
             'portalOpenRequests' => $openRequests,
             'activePortal' => 'teacher',
         ];
+    }
+
+    /**
+     * Month-scoped attendance stats, rate, and latest records for a teacher
+     */
+    private function attendanceSnapshot(int $teacherId, int $year, int $month, int $recordLimit): array
+    {
+        $startDate = sprintf('%04d-%02d-01', $year, $month);
+        $endDate = sprintf('%04d-%02d-%02d', $year, $month, (int)date('t', mktime(0, 0, 0, $month, 1, $year)));
+
+        $stats = $this->attendanceModel->getTeacherStats($teacherId, $startDate, $endDate);
+        $stats = [
+            'total_days' => (int)($stats['total_days'] ?? 0),
+            'present_days' => (int)($stats['present_days'] ?? 0),
+            'absent_days' => (int)($stats['absent_days'] ?? 0),
+            'late_days' => (int)($stats['late_days'] ?? 0),
+            'half_days' => (int)($stats['half_days'] ?? 0),
+            'leave_days' => (int)($stats['leave_days'] ?? 0),
+            'sick_days' => (int)($stats['sick_days'] ?? 0),
+            'authorized_days' => (int)($stats['authorized_days'] ?? 0),
+        ];
+        $rate = $this->attendanceModel->calculateAttendanceRate($teacherId, $startDate, $endDate);
+        $records = $this->attendanceModel->findRecentByTeacher($teacherId, $recordLimit);
+
+        return [$stats, $rate, $records];
     }
 
     private function renderPortal(string $view, array $data): void

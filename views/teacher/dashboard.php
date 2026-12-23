@@ -376,6 +376,94 @@ $returnUrl = $basePath . '/teacher/dashboard';
                 </a>
             </div>
         </div>
+
+        <!-- Attendance Snapshot -->
+        <?php
+        $attStatusClass = static fn(string $s): string => match ($s) {
+            'present' => 'status-pill-success',
+            'late', 'half_day' => 'status-pill-warning',
+            'absent', 'sick' => 'status-pill-danger',
+            'on_leave', 'authorized_absence' => 'status-pill-info',
+            default => 'status-pill-neutral',
+        };
+        $attRate = (float)($attendanceRate ?? 0);
+        $attMarked = (int)($attendanceStats['total_days'] ?? 0);
+        $attPresent = (int)($attendanceStats['present_days'] ?? 0);
+        $attLate = (int)($attendanceStats['late_days'] ?? 0) + (int)($attendanceStats['half_days'] ?? 0);
+        $attAbsent = (int)($attendanceStats['absent_days'] ?? 0);
+        ?>
+        <div class="panel-card fade-in-up">
+            <div class="panel-card-header">
+                <div>
+                    <h2 class="panel-card-title">Attendance This Month</h2>
+                    <p class="panel-card-subtitle"><?= date('F Y') ?> duty records maintained by your school</p>
+                </div>
+                <a href="<?= $basePath ?>/teacher/attendance" class="btn btn-white btn-sm">
+                    Full History <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <?php if (!$hasTeacher): ?>
+                <div class="empty-state py-4">
+                    <div class="empty-state-icon"><i class="bi bi-calendar-check"></i></div>
+                    <p class="empty-state-title">No teacher linked</p>
+                    <p class="empty-state-desc mb-0">Attendance records appear once a teacher profile is linked to this login.</p>
+                </div>
+            <?php elseif ($attMarked === 0): ?>
+                <div class="empty-state py-4">
+                    <div class="empty-state-icon"><i class="bi bi-calendar2-x"></i></div>
+                    <p class="empty-state-title">No attendance marked yet</p>
+                    <p class="empty-state-desc mb-0">Daily attendance entries recorded by your school administrator will appear here.</p>
+                </div>
+            <?php else: ?>
+                <div class="panel-card-body">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold text-dark fs-5 tabular-nums"><?= number_format($attRate, 1) ?>%</span>
+                            <span class="small text-muted">attendance rate</span>
+                            <span class="status-pill <?= $attRate >= 90 ? 'status-pill-success' : 'status-pill-warning' ?>">
+                                <?= $attRate >= 90 ? 'On track' : 'Needs attention' ?>
+                            </span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="kpi-progress" style="min-width: 140px;">
+                                <div class="kpi-progress-bar" style="width: <?= min(100, (int)round($attRate)) ?>%; background: <?= $attRate >= 90 ? '#10b981' : '#2563eb' ?>;"></div>
+                            </div>
+                            <span class="fw-bold text-dark small tabular-nums"><?= $attMarked ?> d</span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <span class="soft-chip soft-chip-success tabular-nums"><i class="bi bi-person-check me-1"></i><?= $attPresent ?> present</span>
+                        <?php if ($attLate > 0): ?>
+                            <span class="soft-chip soft-chip-warning tabular-nums"><i class="bi bi-clock me-1"></i><?= $attLate ?> late/half</span>
+                        <?php endif; ?>
+                        <?php if ($attAbsent > 0): ?>
+                            <span class="soft-chip soft-chip-danger tabular-nums"><i class="bi bi-person-x me-1"></i><?= $attAbsent ?> absent</span>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if (!empty($recentAttendance)): ?>
+                        <div class="activity-list mt-3 pt-3 border-top" style="border-color: var(--tms-border-subtle) !important;">
+                            <?php foreach (array_slice($recentAttendance, 0, 4) as $rec): ?>
+                                <div class="activity-item justify-content-between">
+                                    <div class="min-w-0">
+                                        <div class="fw-semibold text-dark"><?= date('D, M j', strtotime($rec['attendance_date'])) ?></div>
+                                        <div class="small text-muted">
+                                            <?= !empty($rec['check_in_time']) ? date('h:i A', strtotime($rec['check_in_time'])) : '—' ?> &rarr;
+                                            <?= !empty($rec['check_out_time']) ? date('h:i A', strtotime($rec['check_out_time'])) : '—' ?>
+                                        </div>
+                                    </div>
+                                    <span class="status-pill <?= $attStatusClass((string)$rec['status']) ?> flex-shrink-0">
+                                        <?= htmlspecialchars(ucwords(str_replace('_', ' ', (string)$rec['status']))) ?>
+                                    </span>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+        </div>
     </div>
 
     <!-- Right Column: Performance Radar + Deliverables -->
@@ -448,6 +536,17 @@ $returnUrl = $basePath . '/teacher/dashboard';
                     <div class="min-w-0">
                         <div class="fw-bold small text-dark">Posting Letter &amp; History</div>
                         <div class="text-muted" style="font-size: 0.76rem;">View or print official assignment</div>
+                    </div>
+                    <i class="bi bi-arrow-right action-tile-arrow"></i>
+                </a>
+
+                <a href="<?= $basePath ?>/teacher/attendance" class="action-tile">
+                    <span class="action-tile-icon kpi-icon-info"><i class="bi bi-calendar-check"></i></span>
+                    <div class="min-w-0">
+                        <div class="fw-bold small text-dark">View Attendance Records</div>
+                        <div class="text-muted" style="font-size: 0.76rem;">
+                            <?= (int)($attendanceStats['total_days'] ?? 0) ?> day(s) marked this month
+                        </div>
                     </div>
                     <i class="bi bi-arrow-right action-tile-arrow"></i>
                 </a>

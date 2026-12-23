@@ -196,6 +196,12 @@
                                        title="Edit">
                                         <i class="bi bi-pencil"></i>
                                     </a>
+                                    <a href="/teacher-management-system/public/attendance/teacher/<?= $record['teacher_id'] ?>" 
+                                       class="btn btn-sm btn-outline-secondary"
+                                       data-bs-toggle="tooltip"
+                                       title="Teacher history">
+                                        <i class="bi bi-calendar-range"></i>
+                                    </a>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

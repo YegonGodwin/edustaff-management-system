@@ -231,13 +231,7 @@ class AttendanceController
      */
     private function generateSummaryReport(string $startDate, string $endDate, ?int $schoolId): array
     {
-        // This would generate aggregate statistics
-        return [
-            'total_days' => 0,
-            'total_teachers' => 0,
-            'average_attendance' => 0,
-            'by_status' => []
-        ];
+        return $this->attendanceModel->getRangeSummary($startDate, $endDate, $schoolId);
     }
 
     /**
@@ -255,8 +249,7 @@ class AttendanceController
      */
     private function generateAbsenteeismReport(string $startDate, string $endDate, ?int $schoolId): array
     {
-        // Teachers with high absence rates
-        return [];
+        return $this->attendanceModel->getAbsenteeismLeaders($startDate, $endDate, $schoolId);
     }
 
     /**
@@ -266,7 +259,7 @@ class AttendanceController
     {
         AuthController::requireAuth();
 
-        $attendance = $this->attendanceModel->findById((int)$id);
+        $attendance = $this->attendanceModel->findByIdWithDetails((int)$id);
 
         if (!$attendance) {
             Session::flash('error', 'Attendance record not found');
@@ -276,7 +269,9 @@ class AttendanceController
 
         View::renderWithLayout('attendance/edit', [
             'title' => 'Edit Attendance',
-            'attendance' => $attendance
+            'pageTitle' => 'Edit Attendance',
+            'attendance' => $attendance,
+            'attendanceDate' => $attendance['attendance_date'],
         ]);
     }
 
@@ -307,7 +302,10 @@ class AttendanceController
             Session::flash('error', 'Failed to update attendance record');
         }
 
-        header('Location: /teacher-management-system/public/attendance');
+        $date = $this->attendanceModel->findById((int)$id);
+        $backDate = $date ? $date['attendance_date'] : date('Y-m-d');
+
+        header('Location: /teacher-management-system/public/attendance?date=' . $backDate);
         exit;
     }
 }
