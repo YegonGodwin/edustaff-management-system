@@ -10,6 +10,7 @@ use App\Controllers\TeacherPortalController;
 use App\Controllers\SchoolController;
 use App\Controllers\DeploymentController;
 use App\Controllers\RequestController;
+use App\Controllers\PromotionController;
 use App\Controllers\AttendanceController;
 use App\Controllers\PerformanceController;
 use App\Controllers\ReportController;
@@ -57,6 +58,16 @@ $router->get('/requests', [RequestController::class, 'index']);
 $router->post('/requests/leave/{id}/decision', [RequestController::class, 'decideLeave']);
 $router->post('/requests/transfer/{id}/decision', [RequestController::class, 'decideTransfer']);
 
+// Promotions (career progression, eligibility & approvals)
+$router->get('/promotions', [PromotionController::class, 'index']);
+$router->get('/promotions/eligible', [PromotionController::class, 'eligible']);
+$router->get('/promotions/create', [PromotionController::class, 'create']);
+$router->post('/promotions/store', [PromotionController::class, 'store']);
+$router->get('/promotions/eligibility/{id}', [PromotionController::class, 'eligibilityJson']);
+$router->get('/promotions/{id}', [PromotionController::class, 'show']);
+$router->post('/promotions/{id}/decide', [PromotionController::class, 'decide']);
+$router->post('/promotions/{id}/delete', [PromotionController::class, 'delete']);
+
 // Attendance
 $router->get('/attendance', [AttendanceController::class, 'index']);
 $router->get('/attendance/mark', [AttendanceController::class, 'mark']);
@@ -83,6 +94,7 @@ $router->get('/reports/schools', [ReportController::class, 'schools']);
 $router->get('/reports/deployments', [ReportController::class, 'deployments']);
 $router->get('/reports/attendance', [ReportController::class, 'attendance']);
 $router->get('/reports/performance', [ReportController::class, 'performance']);
+$router->get('/reports/promotions', [ReportController::class, 'promotions']);
 $router->get('/reports/analytics', [ReportController::class, 'analytics']);
 
 // Schools
@@ -105,5 +117,8 @@ $router->post('/teacher/transfers/{id}/withdraw', [TeacherPortalController::clas
 $router->get('/teacher/deployment', [TeacherPortalController::class, 'deployment']);
 $router->get('/teacher/attendance', [TeacherPortalController::class, 'attendance']);
 $router->get('/teacher/evaluations', [TeacherPortalController::class, 'evaluations']);
+$router->get('/teacher/promotions', [TeacherPortalController::class, 'promotions']);
+$router->post('/teacher/promotions/store', [TeacherPortalController::class, 'storePromotion']);
+$router->post('/teacher/promotions/{id}/withdraw', [TeacherPortalController::class, 'withdrawPromotion']);
 $router->get('/teacher/profile', [TeacherPortalController::class, 'profile']);
 $router->post('/teacher/profile/update', [TeacherPortalController::class, 'updateProfile']);

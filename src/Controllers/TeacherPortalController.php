@@ -8,6 +8,7 @@ use App\Models\Teacher;
 use App\Models\School;
 use App\Models\TeacherPortal;
 use App\Models\Attendance;
+use App\Models\Promotion;
 
 /**
  * Teacher Self-Service Portal Controller
@@ -492,6 +493,153 @@ class TeacherPortalController
             'latestEval' => $latestEval,
             'radarData' => $radarData,
         ]));
+    }
+
+    /**
+     * Teacher Career Progression & Promotions Page
+     */
+    public function promotions(): void
+    {
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+        $promotionModel = new Promotion();
+
+        $tableReady = $promotionModel->tableExists();
+        $eligibility = $teacher ? $promotionModel->evaluateEligibility((int)$teacher['id']) : null;
+        $history = ($teacher && $tableReady) ? $promotionModel->findByTeacherId((int)$teacher['id']) : [];
+
+        $this->renderPortal('teacher/promotions', array_merge($ctx, [
+            'title' => 'Career & Promotions - Teacher Portal',
+            'pageTitle' => 'Career & Promotions',
+            'activeNav' => 't_promotions',
+            'tableReady' => $tableReady,
+            'eligibility' => $eligibility,
+            'promotions' => $history,
+            'gradeLadder' => Promotion::GRADE_LADDER,
+            'promotionTypes' => Promotion::PROMOTION_TYPES,
+        ]));
+    }
+
+    /**
+     * Submit a teacher self-service promotion application
+     */
+    public function storePromotion(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /teacher-management-system/public/teacher/promotions');
+            exit;
+        }
+
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+
+        if (!$teacher) {
+            Session::flash('error', 'No teacher profile is linked to submit a promotion application.');
+            header('Location: /teacher-management-system/public/teacher/promotions');
+            exit;
+        }
+
+        $promotionModel = new Promotion();
+        if (!$promotionModel->tableExists()) {
+            Session::flash('error', 'Promotions module is not yet initialized. Please contact an administrator.');
+            header('Location: /teacher-management-system/public/teacher/promotions');
+            exit;
+        }
+
+        $eligibility = $promotionModel->evaluateEligibility((int)$teacher['id']);
+        if (!$eligibility) {
+            Session::flash('error', 'Could not evaluate your promotion eligibility.');
+            header('Location: /teacher-management-system/public/teacher/promotions');
+            exit;
+        }
+
+        if ($eligibility['is_at_top_grade']) {
+            Session::flash('info', 'You are already at the highest grade (D2) on the career ladder.');
+            header('Location: /teacher-management-system/public/teacher/promotions');
+            exit;
+        }
+
+        $proposedGradeCode = trim($_POST['proposed_grade'] ?? ($eligibility['next_grade_code'] ?? ''));
+        $proposedPosition = trim($_POST['proposed_position'] ?? ($eligibility['suggested_position'] ?? ''));
+        $promotionType = trim($_POST['promotion_type'] ?? 'merit');
+        $justification = trim($_POST['justification'] ?? '');
+        $supportingNotes = trim($_POST['supporting_notes'] ?? '');
+
+        $errors = $promotionModel->validate([
+            'teacher_id' => (int)$teacher['id'],
+            'proposed_grade' => $proposedGradeCode,
+            'proposed_position' => $proposedPosition,
+            'promotion_type' => $promotionType,
+            'justification' => $justification,
+        ]);
+
+        if (!empty($errors)) {
+            Session::flash('error', implode(' ', $errors));
+            header('Location: /teacher-management-system/public/teacher/promotions');
+            exit;
+        }
+
+        $gradeMeta = Promotion::GRADE_LADDER[$proposedGradeCode];
+        $suggestedSalary = round(($gradeMeta['salary_min'] + $gradeMeta['salary_max']) / 2, -2);
+        $code = $promotionModel->generatePromotionCode();
+
+        $createdId = $promotionModel->create([
+            'promotion_code' => $code,
+            'teacher_id' => (int)$teacher['id'],
+            'deployment_id' => $eligibility['deployment_id'],
+            'current_grade' => $eligibility['current_grade_label'],
+            'proposed_grade' => $gradeMeta['label'],
+            'current_position' => $eligibility['current_position'],
+            'proposed_position' => $proposedPosition,
+            'current_teaching_level' => $eligibility['teaching_level'],
+            'proposed_teaching_level' => $eligibility['teaching_level'],
+            'current_salary' => $eligibility['current_salary_guide'],
+            'proposed_salary' => $suggestedSalary,
+            'promotion_type' => $promotionType,
+            'source' => 'teacher_application',
+            'eligibility_score' => $eligibility['score'],
+            'avg_performance_rating' => $eligibility['avg_rating'],
+            'attendance_rate' => $eligibility['attendance_rate'],
+            'years_of_service' => $eligibility['years_of_service'],
+            'qualification_snapshot' => $eligibility['qualification'],
+            'justification' => $justification,
+            'supporting_notes' => $supportingNotes !== '' ? $supportingNotes : null,
+            'status' => 'pending',
+            'nominated_by' => (int)Session::get('user_id'),
+        ]);
+
+        if ($createdId) {
+            Session::flash('success', "Promotion application {$code} submitted for administrative review.");
+        } else {
+            Session::flash('error', 'Failed to submit promotion application. Please try again.');
+        }
+
+        header('Location: /teacher-management-system/public/teacher/promotions');
+        exit;
+    }
+
+    /**
+     * Withdraw a teacher's own pending promotion application
+     */
+    public function withdrawPromotion(string $id): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /teacher-management-system/public/teacher/promotions');
+            exit;
+        }
+
+        $ctx = $this->resolveContext();
+        $teacher = $ctx['teacher'];
+        $promotionModel = new Promotion();
+
+        if ($teacher && $promotionModel->withdraw((int)$id, (int)$teacher['id'])) {
+            Session::flash('success', 'Promotion application withdrawn.');
+        } else {
+            Session::flash('error', 'Unable to withdraw this promotion application.');
+        }
+
+        header('Location: /teacher-management-system/public/teacher/promotions');
+        exit;
     }
 
     /**

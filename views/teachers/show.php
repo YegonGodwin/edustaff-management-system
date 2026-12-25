@@ -336,7 +336,7 @@ $portalLoginUrl = 'http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/teacher
         </div>
 
         <!-- Quick Actions -->
-        <div class="card">
+        <div class="card mb-4">
             <div class="card-header">
                 <h5 class="mb-0"><i class="bi bi-lightning"></i> Quick Actions</h5>
             </div>
@@ -345,18 +345,57 @@ $portalLoginUrl = 'http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/teacher
                     <a href="/teacher-management-system/public/deployments/create?teacher_id=<?= $teacher['id'] ?>" class="btn btn-outline-primary btn-sm">
                         <i class="bi bi-geo-alt"></i> New Deployment
                     </a>
-                    <a href="#" class="btn btn-outline-info btn-sm">
-                        <i class="bi bi-calendar-check"></i> Request Leave
+                    <a href="/teacher-management-system/public/promotions/create?teacher_id=<?= (int)$teacher['id'] ?>" class="btn btn-primary btn-sm">
+                        <i class="bi bi-arrow-up-circle"></i> Nominate for Promotion
                     </a>
-                    <a href="#" class="btn btn-outline-warning btn-sm">
-                        <i class="bi bi-arrow-left-right"></i> Request Transfer
-                    </a>
-                    <a href="#" class="btn btn-outline-success btn-sm">
+                    <a href="/teacher-management-system/public/performance/create?teacher_id=<?= (int)$teacher['id'] ?>" class="btn btn-outline-success btn-sm">
                         <i class="bi bi-clipboard-check"></i> Add Evaluation
+                    </a>
+                    <a href="/teacher-management-system/public/attendance/teacher/<?= (int)$teacher['id'] ?>" class="btn btn-outline-info btn-sm">
+                        <i class="bi bi-calendar-check"></i> Attendance History
                     </a>
                 </div>
             </div>
         </div>
+
+        <?php if (!empty($promotionEligibility)): ?>
+        <!-- Promotion Readiness Summary -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-award"></i> Career Grade</h5>
+                <span class="soft-chip soft-chip-primary"><?= htmlspecialchars($promotionEligibility['current_grade_code']) ?></span>
+            </div>
+            <div class="card-body">
+                <div class="small text-muted mb-1"><?= htmlspecialchars($promotionEligibility['current_grade_label']) ?></div>
+                <div class="d-flex justify-content-between align-items-baseline mb-1 mt-2">
+                    <span class="small fw-semibold">Promotion Readiness</span>
+                    <span class="fw-bold tabular-nums"><?= number_format((float)$promotionEligibility['score'], 0) ?>/100</span>
+                </div>
+                <div class="capacity-track mb-2" style="height: 6px;">
+                    <div class="capacity-fill" style="width: <?= min(100, (int)round($promotionEligibility['score'])) ?>%; background: <?= $promotionEligibility['score'] >= 75 ? '#059669' : ($promotionEligibility['score'] >= 55 ? '#d97706' : '#64748b') ?>;"></div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center small">
+                    <span class="status-pill <?= $promotionEligibility['tier'] === 'ready' ? 'status-pill-success' : ($promotionEligibility['tier'] === 'promising' ? 'status-pill-warning' : 'status-pill-neutral') ?>">
+                        <?= htmlspecialchars($promotionEligibility['tier_label']) ?>
+                    </span>
+                    <?php if (!empty($promotionEligibility['next_grade_code'])): ?>
+                        <span class="text-muted">Next: <strong><?= htmlspecialchars($promotionEligibility['next_grade_code']) ?></strong></span>
+                    <?php endif; ?>
+                </div>
+                <?php if (!empty($teacherPromotions)): ?>
+                    <div class="mt-3 pt-2 border-top">
+                        <div class="small text-muted fw-semibold mb-1">Recent Promotions</div>
+                        <?php foreach (array_slice($teacherPromotions, 0, 2) as $tp): ?>
+                            <a href="/teacher-management-system/public/promotions/<?= (int)$tp['id'] ?>" class="d-flex justify-content-between small text-decoration-none py-1">
+                                <span class="text-dark"><?= htmlspecialchars($tp['promotion_code']) ?></span>
+                                <span class="text-muted"><?= htmlspecialchars(ucwords(str_replace('_', ' ', $tp['status']))) ?></span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php endif; ?>
     </div>
 </div>
 

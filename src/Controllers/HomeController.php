@@ -6,6 +6,7 @@ use App\Core\View;
 use App\Models\Teacher;
 use App\Models\School;
 use App\Models\Deployment;
+use App\Models\Promotion;
 
 /**
  * Home Controller
@@ -42,7 +43,8 @@ class HomeController
 
         $pendingTransfers = $deploymentModel->countRelatedPending('transfer_requests');
         $pendingLeaves = $deploymentModel->countRelatedPending('leave_records');
-        $totalPendingActions = $pendingDeployments + $pendingTransfers + $pendingLeaves;
+        $pendingPromotions = (new Promotion())->countPending();
+        $totalPendingActions = $pendingDeployments + $pendingTransfers + $pendingLeaves + $pendingPromotions;
 
         // Derived executive KPIs
         $deploymentRate = $activeTeachers > 0
@@ -72,6 +74,7 @@ class HomeController
             'pending_deployments' => $pendingDeployments,
             'pending_transfers' => $pendingTransfers,
             'pending_leaves' => $pendingLeaves,
+            'pending_promotions' => $pendingPromotions,
             'total_pending_actions' => $totalPendingActions,
             'deployment_rate' => $deploymentRate,
             'capacity_utilization' => $capacityUtilization,

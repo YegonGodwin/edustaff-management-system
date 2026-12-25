@@ -176,6 +176,40 @@
         </div>
     </div>
 
+    <!-- Promotion Reports -->
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="flex-shrink-0">
+                        <i class="bi bi-award-fill text-primary" style="font-size: 2.5rem;"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h5 class="card-title mb-0">Promotion Reports</h5>
+                        <p class="text-muted small mb-0">Career progression &amp; upgrades</p>
+                    </div>
+                </div>
+                <ul class="list-unstyled mb-3">
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success"></i> Grade Transitions
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success"></i> Eligibility Scores
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success"></i> Approval &amp; Salary Audit
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success"></i> Export to CSV
+                    </li>
+                </ul>
+                <a href="/teacher-management-system/public/reports/promotions" class="btn btn-primary w-100">
+                    <i class="bi bi-file-text"></i> Generate Report
+                </a>
+            </div>
+        </div>
+    </div>
+
     <!-- System Analytics -->
     <div class="col-md-6 col-lg-4">
         <div class="card h-100 border-0 shadow-sm">

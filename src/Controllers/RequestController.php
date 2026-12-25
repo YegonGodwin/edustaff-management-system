@@ -6,6 +6,7 @@ use App\Core\View;
 use App\Core\Session;
 use App\Models\StaffRequest;
 use App\Models\Deployment;
+use App\Models\Promotion;
 
 /**
  * Request Controller
@@ -60,6 +61,7 @@ class RequestController
                 'pending_deployments' => $pendingDeployments,
                 'pending_transfers' => $pendingTransfers,
                 'pending_leaves' => $pendingLeaves,
+                'pending_promotions' => (new Promotion())->countPending(),
             ],
         ]);
     }

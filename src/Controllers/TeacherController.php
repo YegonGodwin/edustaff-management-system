@@ -7,6 +7,7 @@ use App\Core\Session;
 use App\Models\Teacher;
 use App\Models\Deployment;
 use App\Models\User;
+use App\Models\Promotion;
 
 /**
  * Teacher Controller
@@ -72,10 +73,17 @@ class TeacherController
         // Get deployment history
         $deployments = $this->deploymentModel->findByTeacherId((int)$id);
 
+        // Get promotion eligibility & history
+        $promotionModel = new Promotion();
+        $promotionEligibility = $promotionModel->evaluateEligibility((int)$id);
+        $teacherPromotions = $promotionModel->findByTeacherId((int)$id, 5);
+
         View::renderWithLayout('teachers/show', [
             'title' => $teacher['first_name'] . ' ' . $teacher['last_name'] . ' - Teacher Details',
             'teacher' => $teacher,
-            'deployments' => $deployments
+            'deployments' => $deployments,
+            'promotionEligibility' => $promotionEligibility,
+            'teacherPromotions' => $teacherPromotions,
         ]);
     }
 

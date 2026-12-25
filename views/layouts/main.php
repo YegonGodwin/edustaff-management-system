@@ -34,6 +34,8 @@ if (!isset($activeNav)) {
         $activeNav = 'deployments';
     } elseif (str_starts_with($relativePath, '/requests')) {
         $activeNav = 'requests';
+    } elseif (str_starts_with($relativePath, '/promotions')) {
+        $activeNav = 'promotions';
     } elseif (str_starts_with($relativePath, '/attendance')) {
         $activeNav = 'attendance';
     } elseif (str_starts_with($relativePath, '/performance')) {
@@ -54,9 +56,11 @@ $resolvedPageTitle = $pageTitle ?? match ($activeNav) {
     'deployments' => 'Deployments',
     'deployments_create' => 'New Deployment',
     'requests' => 'Requests',
+    'promotions' => 'Promotions',
     'attendance' => 'Attendance',
     'performance' => 'Performance',
     'reports' => 'Reports',
+    't_promotions' => 'Career & Promotions',
     default => 'Teacher Management System',
 };
 
@@ -64,6 +68,7 @@ $pendingBadge = isset($stats['pending_deployments']) && (int)$stats['pending_dep
     ? (int)$stats['pending_deployments']
     : 0;
 $requestsPendingBadge = ((int)($stats['pending_leaves'] ?? 0)) + ((int)($stats['pending_transfers'] ?? 0));
+$promotionsPendingBadge = (int)($stats['pending_promotions'] ?? 0);
 $isTeacherPortal = ($activePortal ?? '') === 'teacher' || $role === 'teacher';
 $portalPendingBadge = (int)($portalOpenRequests ?? 0);
 $brandHomeUrl = $isTeacherPortal ? "{$basePath}/teacher/dashboard" : "{$basePath}/";
@@ -177,6 +182,10 @@ $isMinimalShell = !empty($minimalShell) || !empty($_SESSION['must_change_passwor
                         <i class="bi bi-award"></i>
                         <span>Performance</span>
                     </a>
+                    <a href="<?= $basePath ?>/teacher/promotions" class="sidebar-link <?= $activeNav === 't_promotions' ? 'active' : '' ?>">
+                        <i class="bi bi-arrow-up-circle"></i>
+                        <span>Career &amp; Promotions</span>
+                    </a>
                 <?php else: ?>
                     <div class="sidebar-section-label">Overview</div>
                     <a href="<?= $basePath ?>/" class="sidebar-link <?= $activeNav === 'dashboard' ? 'active' : '' ?>">
@@ -207,6 +216,13 @@ $isMinimalShell = !empty($minimalShell) || !empty($_SESSION['must_change_passwor
                         <span>Requests</span>
                         <?php if ($requestsPendingBadge > 0): ?>
                             <span class="sidebar-link-badge" title="Pending leave &amp; transfer requests"><?= $requestsPendingBadge ?></span>
+                        <?php endif; ?>
+                    </a>
+                    <a href="<?= $basePath ?>/promotions" class="sidebar-link <?= $activeNav === 'promotions' ? 'active' : '' ?>">
+                        <i class="bi bi-arrow-up-circle"></i>
+                        <span>Promotions</span>
+                        <?php if ($promotionsPendingBadge > 0): ?>
+                            <span class="sidebar-link-badge" title="Pending promotion reviews"><?= $promotionsPendingBadge ?></span>
                         <?php endif; ?>
                     </a>
                     <a href="<?= $basePath ?>/attendance" class="sidebar-link <?= $activeNav === 'attendance' ? 'active' : '' ?>">

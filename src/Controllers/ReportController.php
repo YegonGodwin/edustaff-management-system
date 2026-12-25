@@ -9,6 +9,7 @@ use App\Models\School;
 use App\Models\Deployment;
 use App\Models\Attendance;
 use App\Models\PerformanceEvaluation;
+use App\Models\Promotion;
 
 /**
  * Report Controller
@@ -194,6 +195,44 @@ class ReportController
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
             'data' => $data
+        ]);
+    }
+
+    /**
+     * Promotion reports
+     */
+    public function promotions(): void
+    {
+        AuthController::requireAuth();
+
+        $dateFrom = $_GET['date_from'] ?? date('Y-01-01');
+        $dateTo = $_GET['date_to'] ?? date('Y-m-d');
+        $status = trim($_GET['status'] ?? '');
+        $format = $_GET['format'] ?? 'web';
+
+        $validStatuses = ['', 'pending', 'under_review', 'approved', 'rejected', 'withdrawn'];
+        if (!in_array($status, $validStatuses, true)) {
+            $status = '';
+        }
+
+        $promotionModel = new Promotion();
+        $data = $promotionModel->findForReport($dateFrom, $dateTo, $status !== '' ? $status : null);
+
+        if ($format === 'csv') {
+            $this->exportToCSV($data, 'promotion_report');
+            return;
+        }
+
+        View::renderWithLayout('reports/promotions', [
+            'title' => 'Promotion Reports',
+            'pageTitle' => 'Promotion Reports',
+            'activeNav' => 'reports',
+            'tableReady' => $promotionModel->tableExists(),
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'status' => $status,
+            'data' => $data,
+            'summary' => $promotionModel->getStats(),
         ]);
     }
 
